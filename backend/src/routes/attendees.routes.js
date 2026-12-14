@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { v4 as uuid } from 'uuid';
 import db from '../db/db.js';
 import { validarCedulaEcuatoriana } from '../services/cedula.js';
+import { LIMITES, textoValido } from '../services/validation.js';
 
 const router = Router({ mergeParams: true });
 
@@ -22,6 +23,15 @@ router.post('/', (req, res) => {
 
   if (!participantToken || !nombre?.trim() || !cargo?.trim() || !firmaPng) {
     return res.status(400).json({ error: 'nombre, cargo y firma son requeridos' });
+  }
+  if (!textoValido(nombre, LIMITES.nombre)) {
+    return res.status(400).json({ error: `El nombre no puede superar ${LIMITES.nombre} caracteres` });
+  }
+  if (!textoValido(cargo, LIMITES.cargo)) {
+    return res.status(400).json({ error: `El cargo no puede superar ${LIMITES.cargo} caracteres` });
+  }
+  if (typeof firmaPng !== 'string' || firmaPng.length > LIMITES.firmaPng) {
+    return res.status(400).json({ error: 'La firma es demasiado grande' });
   }
   if (!validarCedulaEcuatoriana(cedula)) {
     return res.status(400).json({ error: 'Cédula ecuatoriana inválida' });

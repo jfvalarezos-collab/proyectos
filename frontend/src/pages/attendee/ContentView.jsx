@@ -46,7 +46,7 @@ export default function ContentView({ session, qrToken, participantToken, onCont
           <p className="text-base font-bold text-emerald-800">✅ ¡Contenido completo, muy bien!</p>
           <button
             onClick={onContinue}
-            className="w-full bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 text-white text-lg font-bold rounded-xl py-4 shadow-lift animate-pulse"
+            className="w-full bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 text-white text-lg font-bold rounded-xl py-4 shadow-lift animate-pulse motion-reduce:animate-none"
           >
             Continuar a la evaluación →
           </button>

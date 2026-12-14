@@ -39,6 +39,7 @@ export async function convertPptxToPdf(inputPath, outputDir) {
         'backend/.env con la ruta completa a soffice.exe.'
     );
     err.code = 'LIBREOFFICE_NOT_FOUND';
+    err.expose = true;
     throw err;
   }
 
@@ -64,8 +65,14 @@ export async function convertPptxToPdf(inputPath, outputDir) {
       { timeout: 120_000 }
     );
   } catch (err) {
-    const wrapped = new Error(`Falló la conversión de PowerPoint a PDF: ${err.message}`);
+    // El detalle técnico (ruta de soffice, salida del proceso) queda en el log del servidor
+    // vía `cause`; al administrador solo le llega un mensaje claro.
+    const wrapped = new Error(
+      'Falló la conversión de PowerPoint a PDF. Verifica que el archivo no esté dañado o expórtalo a PDF e intenta de nuevo.',
+      { cause: err }
+    );
     wrapped.code = 'CONVERSION_FAILED';
+    wrapped.expose = true;
     throw wrapped;
   } finally {
     fs.rm(profileDir, { recursive: true, force: true }, () => {});
@@ -76,6 +83,7 @@ export async function convertPptxToPdf(inputPath, outputDir) {
   if (!fs.existsSync(outputPath)) {
     const err = new Error('La conversión terminó pero no se generó el archivo PDF esperado.');
     err.code = 'CONVERSION_OUTPUT_MISSING';
+    err.expose = true;
     throw err;
   }
   return outputPath;

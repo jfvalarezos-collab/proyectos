@@ -24,7 +24,9 @@ const upload = multer({
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (!ALLOWED.has(ext)) {
-      return cb(new Error('Tipo de archivo no permitido (solo PDF, PPTX, imágenes o video: mp4/wmv/mov/avi)'));
+      const err = new Error('Tipo de archivo no permitido (solo PDF, PPTX, imágenes o video: mp4/wmv/mov/avi)');
+      err.isUploadError = true;
+      return cb(err);
     }
     cb(null, true);
   },

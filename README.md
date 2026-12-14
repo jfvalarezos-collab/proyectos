@@ -144,6 +144,35 @@ panel de administrador.
   La conversión puede tardar varios segundos según el tamaño del archivo; el panel muestra
   "Convirtiendo PowerPoint a PDF…" mientras tanto.
 
+## Seguridad
+
+Medidas activas (backend en `backend/src/middleware/security.js` y `backend/src/services/validation.js`):
+
+- **Inyección SQL:** todas las consultas usan parámetros (`?` / `@campo`), nunca texto concatenado.
+- **Fuerza bruta en el login:** máximo 5 intentos fallidos por IP cada 15 minutos (los exitosos
+  no cuentan). Las rutas públicas de los asistentes tienen un límite amplio (300 solicitudes por
+  minuto por IP) para frenar abusos automatizados sin afectar a un grupo grande en la misma WiFi.
+- **Cabeceras de seguridad (helmet):** Content-Security-Policy, protección anti-clickjacking
+  (`frame-ancestors 'self'`), HSTS, `nosniff` y Referrer-Policy. La CSP permite YouTube, Google
+  Fonts y enlaces `https` incrustados (Drive, OneDrive, Canva, Prezi…) para el material.
+- **CORS restringido:** solo el propio dominio (`PUBLIC_BASE_URL`) y, si se necesitan, los de
+  `CORS_ORIGINS`.
+- **CSRF:** no aplica: la sesión del administrador viaja en la cabecera `Authorization` (no en
+  cookies), así que otro sitio no puede hacer peticiones en su nombre.
+- **XSS:** React escapa todo el texto; no se usa `dangerouslySetInnerHTML`. Los enlaces de material
+  solo aceptan `http(s)://` (se rechazan `javascript:` y `data:`) y los archivos solo rutas
+  `/uploads/<nombre-generado>`.
+- **Validación en backend:** largos máximos de nombre/cargo (120), textos de sesión y preguntas,
+  firma (≤ 1,5 MB), formato del token del participante y cuerpo JSON ≤ 2 MB.
+- **Errores:** los errores internos responden "Error interno del servidor" sin revelar detalles;
+  el detalle queda solo en el log.
+- **Contraseña:** guardada como hash bcrypt en `.env`; el token de sesión dura 12 horas.
+- **`.env` nunca se sube a GitHub** (está en `backend/.gitignore`).
+
+Pendientes que requieren decisión (cambian la base de datos o versiones mayores): usuarios con
+roles, cifrado de cédula/firma en la base de datos, y actualizar `exceljs`, `uuid`,
+`react-router-dom` y `vite` a sus versiones mayores para cerrar las alertas de `npm audit` restantes.
+
 ## Estructura del proyecto
 
 ```

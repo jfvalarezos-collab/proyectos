@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,18 +9,30 @@ import uploadsRoutes from './routes/uploads.routes.js';
 import publicRoutes from './routes/public.routes.js';
 import backupRoutes from './routes/backup.routes.js';
 import { requireAdmin } from './middleware/requireAdmin.js';
+import { securityHeaders, restrictedCors, loginLimiter, publicLimiter } from './middleware/security.js';
 import { uploadsDir } from './config/storage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 
-app.use(cors());
-app.use(express.json({ limit: '20mb' }));
-app.use('/uploads', express.static(uploadsDir));
+// Detrás del proxy de Railway / túnel de Cloudflare: así req.ip es la IP real del cliente
+// (necesario para que el límite de intentos no trate a todos como la misma IP).
+// Configurable con TRUST_PROXY (número de proxies delante; 0 para desactivar).
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
+app.disable('x-powered-by');
+
+app.use(securityHeaders);
+app.use(restrictedCors);
+// 2 MB alcanza de sobra para la firma (PNG recortado) y la configuración de una sesión;
+// los archivos grandes (PDF, video) van por multipart en /api/admin/uploads, no por JSON.
+app.use(express.json({ limit: '2mb' }));
+app.use('/uploads', express.static(uploadsDir, { dotfiles: 'deny', index: false }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
+app.use('/api/auth/login', loginLimiter);
+app.use('/api/public', publicLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/admin/uploads', requireAdmin, uploadsRoutes);
 app.use('/api/admin/sessions', requireAdmin, sessionsRoutes);
@@ -46,7 +57,16 @@ app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Error interno del servidor' });
+  // Errores de subida de archivos (tamaño, cantidad, tipo no permitido) son culpa de la
+  // petición, no del servidor: se responden como 400 con su mensaje.
+  const status = err.status || err.statusCode || (err.name === 'MulterError' || err.isUploadError ? 400 : 500);
+  // En errores internos (5xx) no se devuelve el mensaje original: puede revelar rutas,
+  // consultas u otros detalles del servidor.
+  // Excepción: errores marcados con `expose` (p. ej. "LibreOffice no está instalado"),
+  // cuyo mensaje fue escrito para el administrador.
+  const error =
+    status >= 500 && !err.expose ? 'Error interno del servidor' : err.message || 'Solicitud inválida';
+  res.status(status).json({ error });
 });
 
 export default app;

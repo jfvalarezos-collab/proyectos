@@ -47,6 +47,7 @@ export default function AttendeeForm({ initial, onNext }) {
         <input
           className="input pl-10 pr-10 py-3 text-base"
           autoComplete="name"
+          maxLength={120}
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
         />
@@ -73,6 +74,7 @@ export default function AttendeeForm({ initial, onNext }) {
         <input
           className="input pl-10 pr-10 py-3 text-base"
           autoComplete="organization-title"
+          maxLength={120}
           value={cargo}
           onChange={(e) => setCargo(e.target.value)}
         />

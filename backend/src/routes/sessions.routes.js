@@ -4,6 +4,7 @@ import db from '../db/db.js';
 import { buildSessionQrDataUrl, buildSessionUrl } from '../services/qr.service.js';
 import questionsRouter from './questions.routes.js';
 import exportRouter from './export.routes.js';
+import { validarCamposSesion, validarMaterial } from '../services/validation.js';
 
 const router = Router();
 
@@ -27,6 +28,8 @@ router.post('/', (req, res) => {
   if (!b.ciudad || !b.lugar || !b.fecha || !b.actividadTipo) {
     return res.status(400).json({ error: 'ciudad, lugar, fecha y actividadTipo son requeridos' });
   }
+  const invalido = validarCamposSesion(b) || validarMaterial(b.materialTipo, b.materialPayload);
+  if (invalido) return res.status(400).json({ error: invalido });
 
   // La evaluación solo admite dos modalidades fijas: 5 o 10 preguntas. Si no se envía,
   // se asume 5 (compatibilidad con clientes viejos).
@@ -87,6 +90,9 @@ router.put('/:id', (req, res) => {
   const existing = db.prepare('SELECT * FROM sessions WHERE id = ?').get(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Sesión no encontrada' });
   const b = req.body ?? {};
+  const invalido =
+    validarCamposSesion(b) || validarMaterial(b.materialTipo ?? existing.material_tipo, b.materialPayload);
+  if (invalido) return res.status(400).json({ error: invalido });
 
   db.prepare(
     `UPDATE sessions SET

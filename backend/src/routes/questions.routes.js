@@ -19,6 +19,12 @@ router.put('/', (req, res) => {
     if (!p.texto || !Array.isArray(p.opciones) || p.opciones.length !== 4) {
       return res.status(400).json({ error: 'Cada pregunta necesita texto y 4 opciones' });
     }
+    if (typeof p.texto !== 'string' || p.texto.length > 1000) {
+      return res.status(400).json({ error: 'El texto de cada pregunta debe tener máximo 1000 caracteres' });
+    }
+    if (!p.opciones.every((o) => typeof o === 'string' && o.length <= 500)) {
+      return res.status(400).json({ error: 'Cada opción debe ser texto de máximo 500 caracteres' });
+    }
     if (![0, 1, 2, 3].includes(Number(p.respuestaCorrecta))) {
       return res.status(400).json({ error: 'respuestaCorrecta debe ser 0-3' });
     }

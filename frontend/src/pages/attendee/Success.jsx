@@ -17,7 +17,7 @@ function Confetti() {
     []
   );
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden>
+    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden motion-reduce:hidden" aria-hidden>
       {pieces.map((p, i) => (
         <span
           key={i}
