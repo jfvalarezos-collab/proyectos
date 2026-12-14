@@ -1,8 +1,38 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+  ClipboardList,
+  BookOpen,
+  ListChecks,
+  Save,
+  QrCode,
+  Copy,
+  Check,
+  MessageCircle,
+  Lock,
+  Unlock,
+  FileSpreadsheet,
+  Users,
+  Trophy,
+  MapPin,
+  Building2,
+  CalendarDays,
+  UserRound,
+  Radio,
+} from 'lucide-react';
 import { api } from '../../lib/api.js';
+import { getActividad } from '../../lib/actividades.js';
+import AdminLayout from '../../components/AdminLayout.jsx';
 import MaterialEditor, { materialTieneContenido } from '../../components/MaterialEditor.jsx';
 import QuestionEditor from '../../components/QuestionEditor.jsx';
+import { SectionTitle, Alert, Spinner, Avatar, StatCard, IconInput } from '../../components/ui.jsx';
+
+function horaRegistro(createdAt) {
+  if (!createdAt) return '';
+  // SQLite guarda datetime('now') en UTC sin zona: lo marcamos como UTC para mostrar hora local.
+  const d = new Date(createdAt.replace(' ', 'T') + 'Z');
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' });
+}
 
 export default function SessionDetail() {
   const { id } = useParams();
@@ -14,6 +44,7 @@ export default function SessionDetail() {
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -39,6 +70,12 @@ export default function SessionDetail() {
     const interval = setInterval(refreshAttendees, 5000);
     return () => clearInterval(interval);
   }, [id]);
+
+  const promedio = useMemo(() => {
+    if (!attendees.length || !session?.num_preguntas) return null;
+    const total = attendees.reduce((acc, a) => acc + (a.aciertos_aprobados || 0), 0);
+    return Math.round((total / (attendees.length * session.num_preguntas)) * 100);
+  }, [attendees, session?.num_preguntas]);
 
   function setField(field, value) {
     setSession((s) => ({ ...s, [field]: value }));
@@ -69,7 +106,7 @@ export default function SessionDetail() {
         facilitadorNombre: session.facilitador_nombre,
       });
       await api.setQuestions(id, preguntas);
-      setSavedMsg('Cambios guardados.');
+      setSavedMsg('¡Cambios guardados correctamente!');
       load();
     } catch (err) {
       setError(err.message);
@@ -88,6 +125,16 @@ export default function SessionDetail() {
     // que sí soporta oficialmente "sin destinatario fijo" (abre el selector de contacto) tanto
     // en la app móvil como en WhatsApp Web/Desktop es api.whatsapp.com/send?text=.
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(mensaje)}`;
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(qr.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* el navegador puede bloquear el portapapeles; el link sigue visible para copiarlo a mano */
+    }
   }
 
   async function handleExport() {
@@ -120,159 +167,240 @@ export default function SessionDetail() {
   }
 
   if (!session || !preguntas) {
-    return <div className="p-6 text-slate-500">{error || 'Cargando…'}</div>;
+    return (
+      <AdminLayout title="Capacitación" backTo="/admin">
+        {error ? (
+          <Alert>{error}</Alert>
+        ) : (
+          <div className="flex items-center gap-3 text-slate-500">
+            <Spinner /> Cargando capacitación…
+          </div>
+        )}
+      </AdminLayout>
+    );
   }
 
+  const act = getActividad(session.actividad_tipo);
+  const ActIcon = act.icon;
+
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center gap-3">
-          <Link to="/admin" className="text-slate-500 hover:text-slate-700 text-sm">
-            ← Volver
-          </Link>
-          <h1 className="text-lg font-semibold text-slate-800">{session.temas_tratados || 'Sesión'}</h1>
-        </div>
-      </header>
+    <AdminLayout
+      title={session.temas_tratados || 'Capacitación'}
+      subtitle={`${act.label} · ${session.fecha}`}
+      backTo="/admin"
+      actions={
+        <button onClick={handleExport} disabled={exporting} className="btn-success">
+          {exporting ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}
+          <span className="hidden sm:inline">{exporting ? 'Generando…' : 'Exportar Excel'}</span>
+        </button>
+      }
+    >
+      {/* Indicadores */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard icon={Users} label="Asistentes registrados" value={attendees.length} hint="Se actualiza cada 5 segundos" />
+        <StatCard
+          icon={Trophy}
+          label="Promedio de evaluación"
+          value={promedio === null ? '—' : `${promedio}%`}
+          hint={`${session.num_preguntas} preguntas por evaluación`}
+          tone="safety"
+        />
+        <StatCard
+          icon={session.published ? Radio : Lock}
+          label="Estado del registro"
+          value={session.published ? 'Abierto' : 'Cerrado'}
+          hint={session.published ? 'Recibiendo registros' : 'No acepta nuevos registros'}
+          tone={session.published ? 'emerald' : 'violet'}
+        />
+      </div>
 
-      <main className="max-w-5xl mx-auto px-4 py-6 grid lg:grid-cols-3 gap-6">
-        <section className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Ciudad</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={session.ciudad}
-                onChange={(e) => setField('ciudad', e.target.value)}
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        {/* Edición */}
+        <div className="space-y-6 lg:col-span-2">
+          <section className="card p-5 sm:p-7">
+            <SectionTitle icon={ClipboardList} title="Datos generales" subtitle="Encabezado del registro de asistencia" />
+            <div className="mb-5 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+              <span className={`h-10 w-10 shrink-0 rounded-xl ring-1 grid place-items-center ${act.tone}`}>
+                <ActIcon className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Actividad</p>
+                <p className="text-sm font-bold text-slate-800">
+                  {act.label}
+                  {session.actividad_tipo === 'otra' && session.actividad_otra_detalle
+                    ? `: ${session.actividad_otra_detalle}`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label">Ciudad</label>
+                <IconInput icon={MapPin} value={session.ciudad} onChange={(e) => setField('ciudad', e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Lugar</label>
+                <IconInput icon={Building2} value={session.lugar} onChange={(e) => setField('lugar', e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Fecha</label>
+                <IconInput icon={CalendarDays} value={session.fecha} onChange={(e) => setField('fecha', e.target.value)} />
+              </div>
+              <div>
+                <label className="label">Facilitador</label>
+                <IconInput
+                  icon={UserRound}
+                  value={session.facilitador_nombre ?? ''}
+                  onChange={(e) => setField('facilitador_nombre', e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="mt-4">
+              <label className="label">Temas tratados</label>
+              <textarea
+                className="input h-24"
+                value={session.temas_tratados ?? ''}
+                onChange={(e) => setField('temas_tratados', e.target.value)}
               />
             </div>
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Lugar</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={session.lugar}
-                onChange={(e) => setField('lugar', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Fecha</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={session.fecha}
-                onChange={(e) => setField('fecha', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Facilitador</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={session.facilitador_nombre}
-                onChange={(e) => setField('facilitador_nombre', e.target.value)}
-              />
-            </div>
-          </div>
+          </section>
 
-          <div>
-            <label className="block text-sm text-slate-600 mb-1">Temas tratados</label>
-            <textarea
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 h-24"
-              value={session.temas_tratados}
-              onChange={(e) => setField('temas_tratados', e.target.value)}
+          <section className="card p-5 sm:p-7">
+            <SectionTitle icon={BookOpen} title="Material de la capacitación" />
+            <MaterialEditor
+              materialTipo={session.material_tipo}
+              materialPayload={session.material_payload}
+              onChange={(tipo, payload) => {
+                setField('material_tipo', tipo);
+                setField('material_payload', payload);
+              }}
             />
-          </div>
+          </section>
 
-          <MaterialEditor
-            materialTipo={session.material_tipo}
-            materialPayload={session.material_payload}
-            onChange={(tipo, payload) => {
-              setField('material_tipo', tipo);
-              setField('material_payload', payload);
-            }}
-          />
-
-          <div>
-            <h2 className="text-sm font-medium text-slate-700 mb-2">
-              Evaluación ({session.num_preguntas} preguntas)
-            </h2>
+          <section className="card p-5 sm:p-7">
+            <SectionTitle
+              icon={ListChecks}
+              title="Evaluación"
+              subtitle={`${session.num_preguntas} preguntas · mínimo ${session.num_preguntas === 10 ? '70%' : '60%'} para aprobar`}
+            />
             <QuestionEditor preguntas={preguntas} onChange={setPreguntas} />
-          </div>
+          </section>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          {savedMsg && <p className="text-sm text-emerald-600">{savedMsg}</p>}
-
-          <button
-            onClick={saveHeader}
-            disabled={saving}
-            className="bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-medium rounded-lg px-5 py-2"
-          >
-            {saving ? 'Guardando…' : 'Guardar cambios'}
-          </button>
-        </section>
-
-        <aside className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-6 text-center">
-            <p className="text-sm font-medium text-slate-700 mb-3">QR de acceso para asistentes</p>
-            {qr && <img src={qr.dataUrl} alt="QR de la sesión" className="mx-auto rounded-lg border" />}
-            {qr && (
-              <p className="text-xs text-slate-500 mt-3 break-all">
-                {qr.url}
-              </p>
-            )}
-            <p className="text-xs text-slate-400 mt-2">
-              Si el celular no muestra vista previa al escanear, es normal — toca "Abrir" o
-              "Visitar sitio" igual, la página carga bien.
-            </p>
-
-            {qr && (
-              <a
-                href={whatsappShareUrl()}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-4 w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-medium rounded-lg px-4 py-2.5"
-              >
-                Compartir por WhatsApp
-              </a>
-            )}
-            <p className="text-xs text-slate-400 mt-3">
-              El celular debe estar conectado a la misma red WiFi que esta computadora (para el QR
-              y para que el link abra correctamente al tocarlo desde WhatsApp).
-            </p>
-            <button
-              onClick={togglePublished}
-              className={`mt-4 w-full rounded-lg px-4 py-2 text-sm font-medium ${
-                session.published
-                  ? 'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                  : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-              }`}
-            >
-              {session.published ? 'Cerrar registro' : 'Reabrir registro'}
-            </button>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl p-6">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-medium text-slate-700">Asistentes ({attendees.length})</p>
-              <button
-                onClick={handleExport}
-                disabled={exporting}
-                className="text-xs bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white rounded-lg px-3 py-1.5"
-              >
-                {exporting ? 'Generando…' : 'Exportar Excel'}
+          <div className="sticky bottom-4 z-10">
+            <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex-1">
+                {error && <Alert>{error}</Alert>}
+                {!error && savedMsg && <Alert tone="success">{savedMsg}</Alert>}
+                {!error && !savedMsg && <p className="text-sm text-slate-500">Recuerda guardar después de editar.</p>}
+              </div>
+              <button onClick={saveHeader} disabled={saving} className="btn-primary px-6 py-3">
+                {saving ? <Spinner className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+                {saving ? 'Guardando…' : 'Guardar cambios'}
               </button>
             </div>
-            <ul className="space-y-2 max-h-96 overflow-y-auto">
-              {attendees.map((a) => (
-                <li key={a.id} className="text-sm border border-slate-100 rounded-lg p-2">
-                  <p className="font-medium text-slate-800">{a.nombre}</p>
-                  <p className="text-slate-500">
-                    {a.cedula} · {a.cargo} · {a.aciertos_aprobados}/{session.num_preguntas}
-                  </p>
+          </div>
+        </div>
+
+        {/* Lateral */}
+        <aside className="space-y-6">
+          <div className="card overflow-hidden">
+            <div className="bg-gradient-to-br from-brand-600 to-brand-800 px-5 py-4 text-white">
+              <p className="flex items-center gap-2 font-bold">
+                <QrCode className="h-5 w-5" /> Acceso para asistentes
+              </p>
+              <p className="text-xs text-brand-100">Proyecta o comparte este código</p>
+            </div>
+            <div className="p-5 text-center">
+              {qr ? (
+                <div className="mx-auto w-fit rounded-2xl bg-white p-3 shadow-soft ring-1 ring-slate-200">
+                  <img src={qr.dataUrl} alt="QR de la sesión" className="h-48 w-48" />
+                </div>
+              ) : (
+                <div className="mx-auto h-52 w-52 animate-pulse rounded-2xl bg-slate-100" />
+              )}
+
+              {qr && (
+                <div className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200">
+                  <p className="min-w-0 flex-1 truncate px-1 text-left text-xs text-slate-600">{qr.url}</p>
+                  <button onClick={copyLink} className="btn-secondary px-2.5 py-1.5 text-xs">
+                    {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copied ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+              )}
+
+              {qr && (
+                <a href={whatsappShareUrl()} target="_blank" rel="noreferrer" className="btn-success mt-3 w-full py-3">
+                  <MessageCircle className="h-4 w-4" /> Compartir por WhatsApp
+                </a>
+              )}
+
+              <button
+                onClick={togglePublished}
+                className={`btn mt-3 w-full ${
+                  session.published
+                    ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100'
+                    : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100'
+                }`}
+              >
+                {session.published ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+                {session.published ? 'Cerrar registro' : 'Reabrir registro'}
+              </button>
+
+              <p className="hint mt-4 text-left">
+                Si el celular no muestra vista previa al escanear, es normal: toca “Abrir” o “Visitar sitio” y la
+                página carga bien.
+              </p>
+            </div>
+          </div>
+
+          <div className="card p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <p className="flex items-center gap-2 font-bold text-slate-900">
+                <Users className="h-5 w-5 text-brand-600" /> Asistentes
+                <span className="badge bg-brand-50 text-brand-700">{attendees.length}</span>
+              </p>
+              {session.published && (
+                <span className="badge bg-emerald-50 text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> En vivo
+                </span>
+              )}
+            </div>
+            <ul className="max-h-[28rem] space-y-2 overflow-y-auto pr-1">
+              {attendees.map((a) => {
+                const pct = Math.round((a.aciertos_aprobados / session.num_preguntas) * 100);
+                return (
+                  <li key={a.id} className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-slate-50 animate-fade-up">
+                    <Avatar name={a.nombre} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-slate-800">{a.nombre}</p>
+                      <p className="truncate text-xs text-slate-500">
+                        {a.cargo} · {a.cedula}
+                        {horaRegistro(a.created_at) && ` · ${horaRegistro(a.created_at)}`}
+                      </p>
+                    </div>
+                    <span
+                      className={`badge ${
+                        pct >= 80 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                      }`}
+                      title={`${pct}%`}
+                    >
+                      {a.aciertos_aprobados}/{session.num_preguntas}
+                    </span>
+                  </li>
+                );
+              })}
+              {attendees.length === 0 && (
+                <li className="flex flex-col items-center py-8 text-center">
+                  <span className="text-3xl">⏳</span>
+                  <p className="mt-2 text-sm font-semibold text-slate-700">Esperando asistentes</p>
+                  <p className="text-xs text-slate-500">Aparecerán aquí apenas firmen.</p>
                 </li>
-              ))}
-              {attendees.length === 0 && <p className="text-sm text-slate-400">Aún no hay registros.</p>}
+              )}
             </ul>
           </div>
         </aside>
-      </main>
-    </div>
+      </div>
+    </AdminLayout>
   );
 }

@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
 import SignatureCanvas from '../../components/SignatureCanvas.jsx';
+import { Spinner } from '../../components/ui.jsx';
+import { ArrowLeft, Eraser, Send } from 'lucide-react';
 
 export default function SignatureStep({ qrToken, participantToken, formData, onBack, onSuccess }) {
   const padRef = useRef(null);
@@ -38,6 +40,8 @@ export default function SignatureStep({ qrToken, participantToken, formData, onB
           de botones de abajo. Es un valor fijo generoso, no depende de medir nada en tiempo
           real ni de window.innerHeight. */}
       <div className="pb-40">
+        <p className="text-xs font-bold uppercase tracking-wide text-brand-600">Paso 4 de 5</p>
+        <h2 className="mb-3 text-lg font-extrabold text-slate-900">Último paso: tu firma ✍️</h2>
         <div onPointerUp={checkEmpty} onMouseUp={checkEmpty} onTouchEnd={checkEmpty}>
           <SignatureCanvas ref={padRef} />
         </div>
@@ -53,26 +57,17 @@ export default function SignatureStep({ qrToken, participantToken, formData, onB
         {error && <p className="text-sm text-red-600">{error}</p>}
 
         <div className="flex gap-2">
-          <button
-            onClick={clear}
-            className="flex-1 border border-slate-300 rounded-lg py-2 text-sm text-slate-600"
-          >
-            Borrar
+          <button onClick={onBack} className="btn-secondary flex-1 py-2">
+            <ArrowLeft className="h-4 w-4" /> Atrás
           </button>
-          <button
-            onClick={onBack}
-            className="flex-1 border border-slate-300 rounded-lg py-2 text-sm text-slate-600"
-          >
-            Atrás
+          <button onClick={clear} className="btn-secondary flex-1 py-2">
+            <Eraser className="h-4 w-4" /> Borrar
           </button>
         </div>
 
-        <button
-          disabled={empty || enviando}
-          onClick={enviar}
-          className="w-full bg-brand-600 hover:bg-brand-700 disabled:opacity-40 text-white font-medium rounded-lg py-3"
-        >
-          {enviando ? 'Enviando…' : 'Enviar registro'}
+        <button disabled={empty || enviando} onClick={enviar} className="btn-primary w-full py-3.5 text-base">
+          {enviando ? <Spinner className="h-5 w-5" /> : <Send className="h-5 w-5" />}
+          {enviando ? 'Enviando…' : empty ? 'Firma para continuar' : 'Enviar registro'}
         </button>
       </div>
     </div>

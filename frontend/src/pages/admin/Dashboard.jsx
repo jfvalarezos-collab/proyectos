@@ -1,12 +1,40 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { api, clearAdminToken } from '../../lib/api.js';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Plus,
+  Search,
+  CalendarDays,
+  Users,
+  Radio,
+  BookOpenCheck,
+  MapPin,
+  ChevronRight,
+  Lock,
+  Sparkles,
+} from 'lucide-react';
+import { api } from '../../lib/api.js';
+import { getActividad, parseFecha } from '../../lib/actividades.js';
+import AdminLayout from '../../components/AdminLayout.jsx';
+import { StatCard, Alert } from '../../components/ui.jsx';
+
+const FILTROS = [
+  { value: 'todas', label: 'Todas' },
+  { value: 'abiertas', label: 'Abiertas' },
+  { value: 'cerradas', label: 'Cerradas' },
+];
+
+function saludo() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Buenos días';
+  if (h < 19) return 'Buenas tardes';
+  return 'Buenas noches';
+}
 
 export default function Dashboard() {
   const [sessions, setSessions] = useState(null);
   const [error, setError] = useState('');
-  const [backingUp, setBackingUp] = useState(false);
-  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [filtro, setFiltro] = useState('todas');
 
   useEffect(() => {
     api
@@ -15,85 +43,206 @@ export default function Dashboard() {
       .catch((err) => setError(err.message));
   }, []);
 
-  function logout() {
-    clearAdminToken();
-    navigate('/admin/login');
-  }
+  const stats = useMemo(() => {
+    const list = sessions ?? [];
+    const now = new Date();
+    const delMes = list.filter((s) => {
+      const d = parseFecha(s.fecha);
+      return d && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
+    return {
+      total: list.length,
+      abiertas: list.filter((s) => s.published).length,
+      asistentes: list.reduce((acc, s) => acc + (s.total_asistentes || 0), 0),
+      delMes: delMes.length,
+    };
+  }, [sessions]);
 
-  async function handleBackup() {
-    setBackingUp(true);
-    setError('');
-    try {
-      const { blob, filename } = await api.downloadDatabaseBackup();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBackingUp(false);
-    }
-  }
+  const visibles = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (sessions ?? []).filter((s) => {
+      if (filtro === 'abiertas' && !s.published) return false;
+      if (filtro === 'cerradas' && s.published) return false;
+      if (!q) return true;
+      return [s.temas_tratados, s.ciudad, s.lugar, s.facilitador_nombre, s.fecha]
+        .filter(Boolean)
+        .some((v) => v.toLowerCase().includes(q));
+    });
+  }, [sessions, query, filtro]);
+
+  const hoy = new Date().toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-lg font-semibold text-slate-800">Sesiones de Capacitación</h1>
-          <div className="flex gap-3">
-            <button
-              onClick={handleBackup}
-              disabled={backingUp}
-              className="text-sm text-slate-600 hover:text-slate-800 disabled:opacity-60 border border-slate-300 px-4 py-2 rounded-lg"
-            >
-              {backingUp ? 'Descargando…' : 'Respaldo de base de datos'}
-            </button>
-            <Link
-              to="/admin/sessions/new"
-              className="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-lg"
-            >
-              + Nueva sesión
-            </Link>
-            <button onClick={logout} className="text-sm text-slate-500 hover:text-slate-700 px-2">
-              Salir
-            </button>
+    <AdminLayout
+      title="Panel principal"
+      subtitle={hoy.charAt(0).toUpperCase() + hoy.slice(1)}
+      actions={
+        <Link to="/admin/sessions/new" className="btn-primary">
+          <Plus className="h-4 w-4" />
+          <span className="hidden sm:inline">Nueva capacitación</span>
+        </Link>
+      }
+    >
+      {/* Bienvenida */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-6 sm:p-8 text-white shadow-lift animate-fade-up">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
+        <div className="pointer-events-none absolute right-24 -bottom-24 h-56 w-56 rounded-full bg-safety-500/30 blur-3xl" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-brand-100 font-medium">{saludo()} 👷</p>
+            <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Tu equipo seguro empieza aquí
+            </h2>
+            <p className="mt-2 max-w-lg text-sm text-brand-100">
+              {stats.abiertas > 0
+                ? `Tienes ${stats.abiertas} capacitación${stats.abiertas === 1 ? '' : 'es'} abierta${
+                    stats.abiertas === 1 ? '' : 's'
+                  } recibiendo registros.`
+                : 'Crea una capacitación, comparte el QR y recibe los registros en tiempo real.'}
+            </p>
+          </div>
+          <Link
+            to="/admin/sessions/new"
+            className="btn bg-white text-brand-700 hover:bg-brand-50 shadow-md self-start sm:self-auto"
+          >
+            <Sparkles className="h-4 w-4" /> Crear capacitación
+          </Link>
+        </div>
+      </div>
+
+      {/* Indicadores */}
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={BookOpenCheck} label="Capacitaciones" value={stats.total} hint="Registradas en total" />
+        <StatCard icon={Radio} label="Abiertas ahora" value={stats.abiertas} hint="Recibiendo registros" tone="emerald" />
+        <StatCard icon={Users} label="Personas capacitadas" value={stats.asistentes} hint="Con evaluación aprobada" tone="safety" />
+        <StatCard icon={CalendarDays} label="Este mes" value={stats.delMes} hint="Capacitaciones del mes" tone="violet" />
+      </div>
+
+      {/* Listado */}
+      <section className="mt-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="text-lg font-extrabold text-slate-900">Mis capacitaciones</h3>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                className="input pl-10 sm:w-64"
+                placeholder="Buscar por tema, lugar, facilitador…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              {FILTROS.map((f) => (
+                <button
+                  key={f.value}
+                  onClick={() => setFiltro(f.value)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                    filtro === f.value ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-6">
-        {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
-        {!sessions && !error && <p className="text-slate-500">Cargando…</p>}
-        {sessions?.length === 0 && (
-          <p className="text-slate-500">No hay sesiones todavía. Crea la primera.</p>
-        )}
+        <div className="mt-4">
+          {error && <Alert>{error}</Alert>}
 
-        <div className="grid gap-3">
-          {sessions?.map((s) => (
-            <Link
-              key={s.id}
-              to={`/admin/sessions/${s.id}`}
-              className="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between hover:border-brand-500 transition"
-            >
-              <div>
-                <p className="font-medium text-slate-800">
-                  {s.temas_tratados || '(Sin tema definido)'}
-                </p>
-                <p className="text-sm text-slate-500">
-                  {s.ciudad} · {s.lugar} · {s.fecha}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-slate-600">{s.total_asistentes} asistentes</p>
-                <p className="text-xs text-slate-400">{s.published ? 'Abierta' : 'Cerrada'}</p>
-              </div>
-            </Link>
-          ))}
+          {!sessions && !error && (
+            <div className="grid gap-4 md:grid-cols-2">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="card h-36 animate-pulse bg-slate-100/60" />
+              ))}
+            </div>
+          )}
+
+          {sessions?.length === 0 && (
+            <div className="card flex flex-col items-center px-6 py-16 text-center">
+              <div className="h-20 w-20 rounded-3xl bg-brand-50 grid place-items-center text-4xl">🦺</div>
+              <h4 className="mt-5 text-lg font-bold text-slate-900">Aún no tienes capacitaciones</h4>
+              <p className="mt-1 max-w-sm text-sm text-slate-500">
+                Crea la primera en menos de 5 minutos: datos generales, material y evaluación.
+              </p>
+              <Link to="/admin/sessions/new" className="btn-primary mt-6">
+                <Plus className="h-4 w-4" /> Crear mi primera capacitación
+              </Link>
+            </div>
+          )}
+
+          {sessions?.length > 0 && visibles.length === 0 && (
+            <div className="card px-6 py-10 text-center text-sm text-slate-500">
+              No hay capacitaciones que coincidan con tu búsqueda.
+            </div>
+          )}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {visibles.map((s, i) => {
+              const act = getActividad(s.actividad_tipo);
+              const Icon = act.icon;
+              return (
+                <Link
+                  key={s.id}
+                  to={`/admin/sessions/${s.id}`}
+                  style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                  className="card group p-5 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lift animate-fade-up"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className={`h-12 w-12 shrink-0 rounded-2xl ring-1 grid place-items-center ${act.tone}`}>
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 truncate">
+                          {act.label}
+                        </p>
+                        {s.published ? (
+                          <span className="badge bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Abierta
+                          </span>
+                        ) : (
+                          <span className="badge bg-slate-100 text-slate-500 ring-1 ring-slate-200">
+                            <Lock className="h-3 w-3" /> Cerrada
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 font-bold text-slate-900 line-clamp-2">
+                        {s.temas_tratados || '(Sin tema definido)'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-slate-500">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="h-4 w-4 text-slate-400" /> {s.fecha}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+                      <span className="truncate">
+                        {s.ciudad} · {s.lugar}
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700">
+                      <span className="h-8 w-8 rounded-full bg-brand-50 text-brand-600 grid place-items-center">
+                        <Users className="h-4 w-4" />
+                      </span>
+                      {s.total_asistentes} asistente{s.total_asistentes === 1 ? '' : 's'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-600 opacity-70 transition group-hover:opacity-100 group-hover:translate-x-0.5">
+                      Ver detalle <ChevronRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+    </AdminLayout>
   );
 }

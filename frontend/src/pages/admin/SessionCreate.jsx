@@ -1,20 +1,44 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { ClipboardList, BookOpen, ListChecks, Rocket, MapPin, Building2, CalendarDays, Hash, UserRound } from 'lucide-react';
 import { api } from '../../lib/api.js';
+import { ACTIVIDADES } from '../../lib/actividades.js';
+import AdminLayout from '../../components/AdminLayout.jsx';
 import MaterialEditor, { materialTieneContenido } from '../../components/MaterialEditor.jsx';
 import QuestionEditor, { emptyQuestions } from '../../components/QuestionEditor.jsx';
-
-const ACTIVIDADES = [
-  { value: 'induccion_reinduccion', label: 'Inducción/Reinducción' },
-  { value: 'charla_seguridad', label: 'Charla de seguridad' },
-  { value: 'seminario_taller', label: 'Seminario / Taller / Curso' },
-  { value: 'capacitacion_cargo', label: 'Capacitación específica al cargo' },
-  { value: 'otra', label: 'Otra' },
-];
+import { SectionTitle, Alert, Spinner, IconInput } from '../../components/ui.jsx';
 
 function todayDDMMAAAA() {
   const d = new Date();
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
+function ActividadPicker({ value, onChange }) {
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {ACTIVIDADES.map((a) => {
+        const Icon = a.icon;
+        const activo = value === a.value;
+        return (
+          <button
+            type="button"
+            key={a.value}
+            onClick={() => onChange(a.value)}
+            className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-left text-sm font-semibold transition ${
+              activo
+                ? 'border-brand-500 bg-brand-50 text-brand-800 ring-4 ring-brand-100'
+                : 'border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+            }`}
+          >
+            <span className={`h-9 w-9 shrink-0 rounded-lg ring-1 grid place-items-center ${a.tone}`}>
+              <Icon className="h-5 w-5" />
+            </span>
+            {a.label}
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function SessionCreate() {
@@ -83,146 +107,114 @@ export default function SessionCreate() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-3">
-          <Link to="/admin" className="text-slate-500 hover:text-slate-700 text-sm">
-            ← Volver
-          </Link>
-          <h1 className="text-lg font-semibold text-slate-800">Nueva sesión de capacitación</h1>
-        </div>
-      </header>
+    <AdminLayout title="Nueva capacitación" subtitle="Completa los 3 pasos y comparte el QR" backTo="/admin">
+      <form onSubmit={onSubmit} className="mx-auto max-w-4xl space-y-6">
+        {/* Paso 1 */}
+        <section className="card p-5 sm:p-7 animate-fade-up">
+          <SectionTitle icon={ClipboardList} step={1} title="Datos generales" subtitle="Información del registro de asistencia" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label">Código de formato</label>
+              <IconInput icon={Hash} value={form.formatoCodigo} onChange={(e) => set('formatoCodigo', e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Fecha (DD/MM/AAAA)</label>
+              <IconInput icon={CalendarDays} value={form.fecha} onChange={(e) => set('fecha', e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Ciudad</label>
+              <IconInput icon={MapPin} placeholder="Ej. Quito" value={form.ciudad} onChange={(e) => set('ciudad', e.target.value)} />
+            </div>
+            <div>
+              <label className="label">Lugar</label>
+              <IconInput icon={Building2} placeholder="Ej. Planta principal" value={form.lugar} onChange={(e) => set('lugar', e.target.value)} />
+            </div>
+          </div>
 
-      <main className="max-w-3xl mx-auto px-4 py-6">
-        <form onSubmit={onSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
-          <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Código de formato</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={form.formatoCodigo}
-                onChange={(e) => set('formatoCodigo', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Fecha (DD/MM/AAAA)</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={form.fecha}
-                onChange={(e) => set('fecha', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Ciudad</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={form.ciudad}
-                onChange={(e) => set('ciudad', e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="block text-sm text-slate-600 mb-1">Lugar</label>
-              <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2"
-                value={form.lugar}
-                onChange={(e) => set('lugar', e.target.value)}
-              />
-            </div>
-          </section>
-
-          <section>
-            <label className="block text-sm text-slate-600 mb-1">Actividad realizada</label>
-            <select
-              className="w-full border border-slate-300 rounded-lg px-3 py-2"
-              value={form.actividadTipo}
-              onChange={(e) => set('actividadTipo', e.target.value)}
-            >
-              {ACTIVIDADES.map((a) => (
-                <option key={a.value} value={a.value}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
+          <div className="mt-5">
+            <label className="label">Actividad realizada</label>
+            <ActividadPicker value={form.actividadTipo} onChange={(v) => set('actividadTipo', v)} />
             {form.actividadTipo === 'otra' && (
               <input
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 mt-2"
+                className="input mt-2"
                 placeholder="¿Cuál?"
                 value={form.actividadOtraDetalle}
                 onChange={(e) => set('actividadOtraDetalle', e.target.value)}
               />
             )}
-          </section>
+          </div>
 
-          <section>
-            <label className="block text-sm text-slate-600 mb-1">Temas tratados</label>
+          <div className="mt-5">
+            <label className="label">Temas tratados</label>
             <textarea
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 h-24"
+              className="input h-24"
+              placeholder="Ej. Uso correcto de EPP, trabajo en altura…"
               value={form.temasTratados}
               onChange={(e) => set('temasTratados', e.target.value)}
             />
-          </section>
+          </div>
 
-          <section>
-            <label className="block text-sm text-slate-600 mb-1">
-              Técnico en SST / facilitador responsable
-            </label>
-            <input
-              className="w-full border border-slate-300 rounded-lg px-3 py-2"
-              value={form.facilitadorNombre}
-              onChange={(e) => set('facilitadorNombre', e.target.value)}
-            />
-          </section>
+          <div className="mt-5">
+            <label className="label">Técnico en SST / facilitador responsable</label>
+            <IconInput icon={UserRound} value={form.facilitadorNombre} onChange={(e) => set('facilitadorNombre', e.target.value)} />
+          </div>
+        </section>
 
-          <section>
-            <MaterialEditor
-              materialTipo={materialTipo}
-              materialPayload={materialPayload}
-              onChange={(tipo, payload) => {
-                setMaterialTipo(tipo);
-                setMaterialPayload(payload);
-              }}
-            />
-          </section>
+        {/* Paso 2 */}
+        <section className="card p-5 sm:p-7 animate-fade-up">
+          <SectionTitle icon={BookOpen} step={2} title="Material de la capacitación" subtitle="Lo que verá el trabajador antes de la evaluación" />
+          <MaterialEditor
+            materialTipo={materialTipo}
+            materialPayload={materialPayload}
+            onChange={(tipo, payload) => {
+              setMaterialTipo(tipo);
+              setMaterialPayload(payload);
+            }}
+          />
+        </section>
 
-          <section>
-            <h2 className="text-sm font-medium text-slate-700 mb-2">Evaluación ({numPreguntas} preguntas)</h2>
-            <div className="flex gap-3 mb-3">
-              {[5, 10].map((n) => (
-                <label
+        {/* Paso 3 */}
+        <section className="card p-5 sm:p-7 animate-fade-up">
+          <SectionTitle icon={ListChecks} step={3} title="Evaluación" subtitle="Preguntas de opción múltiple para validar lo aprendido" />
+          <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {[5, 10].map((n) => {
+              const activo = numPreguntas === n;
+              return (
+                <button
+                  type="button"
                   key={n}
-                  className={`flex-1 flex items-center justify-center gap-2 border rounded-lg px-3 py-2 cursor-pointer text-sm font-medium ${
-                    numPreguntas === n
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-300 text-slate-600'
+                  onClick={() => !activo && cambiarNumPreguntas(n)}
+                  className={`rounded-2xl border-2 p-4 text-left transition ${
+                    activo ? 'border-brand-500 bg-brand-50 ring-4 ring-brand-100' : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <input
-                    type="radio"
-                    name="numPreguntas"
-                    checked={numPreguntas === n}
-                    onChange={() => cambiarNumPreguntas(n)}
-                  />
-                  {n} preguntas ({n === 10 ? 'mínimo 70% (7/10) para aprobar' : 'mínimo 60% (3/5) para aprobar'})
-                </label>
-              ))}
-            </div>
-            <p className="text-xs text-slate-400 mb-3">
-              Si cambias la cantidad después de haber escrito preguntas, el formulario se reinicia en blanco.
-            </p>
-            <QuestionEditor preguntas={preguntas} onChange={setPreguntas} />
-          </section>
+                  <p className={`text-2xl font-extrabold ${activo ? 'text-brand-700' : 'text-slate-800'}`}>
+                    {n} <span className="text-base font-bold">preguntas</span>
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    {n === 10 ? 'Mínimo 70% (7/10) para aprobar' : 'Mínimo 60% (3/5) para aprobar'}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+          <p className="hint mb-5">
+            Si cambias la cantidad después de haber escrito preguntas, el formulario se reinicia en blanco.
+          </p>
+          <QuestionEditor preguntas={preguntas} onChange={setPreguntas} />
+        </section>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="bg-brand-600 hover:bg-brand-700 disabled:opacity-60 text-white font-medium rounded-lg px-5 py-2"
-          >
-            {saving ? 'Creando…' : 'Crear sesión'}
-          </button>
-        </form>
-      </main>
-    </div>
+        {/* Barra de acción */}
+        <div className="sticky bottom-4 z-10">
+          <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex-1">{error ? <Alert>{error}</Alert> : <p className="text-sm text-slate-500">Revisa los datos y crea tu capacitación. 🚀</p>}</div>
+            <button type="submit" disabled={saving} className="btn-primary px-6 py-3">
+              {saving ? <Spinner className="h-4 w-4" /> : <Rocket className="h-4 w-4" />}
+              {saving ? 'Creando…' : 'Crear capacitación'}
+            </button>
+          </div>
+        </div>
+      </form>
+    </AdminLayout>
   );
 }
