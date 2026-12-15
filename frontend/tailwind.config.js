@@ -28,6 +28,7 @@ export default {
           400: '#fb923c',
           500: '#f97316',
           600: '#ea580c',
+          700: '#c2410c', // texto naranja legible (contraste 5,2:1 sobre blanco)
         },
       },
       boxShadow: {

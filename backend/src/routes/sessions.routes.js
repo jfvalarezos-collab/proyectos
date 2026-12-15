@@ -9,6 +9,9 @@ import { requireRole } from '../middleware/requireAdmin.js';
 import { cifrar, descifrarAsistente, enmascararCedula } from '../services/crypto.service.js';
 import { validarCedulaEcuatoriana } from '../services/cedula.js';
 import { registrar } from '../services/audit.service.js';
+import rateLimit from 'express-rate-limit';
+import { calcularInforme, redactarConclusionesIA } from '../services/informe.service.js';
+import { pedirJson, iaDisponible } from '../services/preguntasIA.service.js';
 
 const router = Router();
 
@@ -193,6 +196,45 @@ router.get('/:id/qr', async (req, res) => {
 
 // Listado en pantalla: cédula enmascarada y SIN firma (la firma solo sale en el Excel).
 // Minimiza la exposición de datos personales en el navegador del panel.
+// Informe de resultados (punto 3): lectura para todos los roles que pueden ver la capacitación.
+router.get('/:id/informe', (req, res) => {
+  const informe = calcularInforme(req.params.id);
+  if (!informe) return res.status(404).json({ error: 'Sesión no encontrada' });
+  res.json({ ...informe, iaDisponible: iaDisponible() });
+});
+
+// Conclusiones redactadas por Claude (opcional, cuesta dinero): máximo 30 por usuario y hora.
+const limiteInformeIA = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `informe:${req.user.id}`,
+  message: { error: 'Llegaste al límite de 30 redacciones con IA por hora. Intenta más tarde.' },
+});
+router.post('/:id/informe/ia', requireRole('administrador', 'facilitador'), limiteInformeIA, async (req, res, next) => {
+  const informe = calcularInforme(req.params.id);
+  if (!informe) return res.status(404).json({ error: 'Sesión no encontrada' });
+  if (informe.participacion.rindieron === 0) {
+    return res.status(400).json({ error: 'Todavía nadie ha rendido la evaluación: no hay resultados que analizar.' });
+  }
+  try {
+    const r = await redactarConclusionesIA(informe, pedirJson);
+    registrar(req, 'ia.redactar_informe', {
+      entidad: 'session',
+      entidadId: req.params.id,
+      detalle: `${informe.capacitacion.temas.slice(0, 80)} (${r.uso?.input_tokens ?? '?'} tokens entrada, ${r.uso?.output_tokens ?? '?'} salida)`,
+    });
+    res.json({ conclusiones: r.conclusiones, recomendaciones: r.recomendaciones });
+  } catch (err) {
+    if (err.expose) {
+      if (err.cause) console.error('Informe con IA:', err.message, '-', err.cause.message);
+      return res.status(err.status || 400).json({ error: err.message });
+    }
+    next(err);
+  }
+});
+
 router.get('/:id/attendees', (req, res) => {
   const rows = db
     .prepare(

@@ -169,6 +169,27 @@ el facilitador revisa, corrige y guarda como siempre.
 - Privacidad: el material de la capacitación sale hacia la API de Anthropic para generar las
   preguntas; no incluye datos de los asistentes.
 
+## Informe de resultados por capacitación
+
+Botón **Informe** en el detalle de cada capacitación (todos los roles; el facilitador solo ve las suyas):
+
+- **Indicadores:** porcentaje de aprobación, nota promedio final y del primer intento, aprobados al
+  primer intento e intentos promedio.
+- **Participación:** cuántos ingresaron al material, lo terminaron, rindieron, aprobaron y firmaron;
+  aprobados, reprobados (3 intentos) y con intentos pendientes.
+- **Distribución de notas** y **preguntas más falladas** (porcentaje de error sobre todos los intentos y
+  la respuesta incorrecta más elegida). En naranja, las de 40% de error o más.
+- **Conclusiones y recomendaciones** automáticas por reglas, editables antes de imprimir. Con
+  `ANTHROPIC_API_KEY` configurada, el botón **Redactar con IA** las reescribe con Claude a partir de
+  las cifras (sin nombres, cédulas ni firmas; máximo 30 por usuario y hora; queda en la bitácora).
+- **Lista de aprobados** con nombre, cargo, nota e intentos, sin cédula ni firma. Quien reprueba no
+  llega a registrarse, por eso solo se cuenta.
+- **PDF:** botón *Descargar PDF* → *Guardar como PDF*. La hoja de impresión está diseñada para A4.
+
+Si se cambian las preguntas después de que alguien rindió, los intentos con otra cantidad de
+preguntas se excluyen del análisis por pregunta y el informe lo advierte. Si se cambia el texto de
+una pregunta sin cambiar la cantidad, las cifras mezclan ambas versiones.
+
 ## Flujo de uso
 
 1. En `/admin`, inicia sesión con el usuario/clave que configuraste en `.env`.

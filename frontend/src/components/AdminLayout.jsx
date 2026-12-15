@@ -216,13 +216,13 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
   );
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 print:min-h-0 print:bg-white">
       {/* Menú lateral fijo (escritorio) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">{sidebar}</aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block print:!hidden">{sidebar}</aside>
 
       {/* Menú desplegable (celular / tablet) */}
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-40 lg:hidden print:hidden">
           <div className="absolute inset-0 bg-slate-900/60" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-72">
             {sidebar}
@@ -237,8 +237,8 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
         </div>
       )}
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
+      <div className="lg:pl-64 print:pl-0">
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white print:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-4 sm:px-6">
             <button
               onClick={() => setOpen(true)}
@@ -264,7 +264,7 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 print:max-w-none print:p-0">{children}</main>
       </div>
 
       <CambiarClaveModal open={claveOpen} onClose={() => setClaveOpen(false)} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import {
   ClipboardList,
   BookOpen,
@@ -12,6 +12,7 @@ import {
   Lock,
   Unlock,
   FileSpreadsheet,
+  BarChart3,
   Users,
   Trophy,
   MapPin,
@@ -203,10 +204,16 @@ export default function SessionDetail() {
       subtitle={`${act.label} · ${session.fecha}`}
       backTo="/admin"
       actions={
-        <button onClick={handleExport} disabled={exporting} className="btn-success">
-          {exporting ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}
-          <span className="hidden sm:inline">{exporting ? 'Generando…' : 'Exportar Excel'}</span>
-        </button>
+        <>
+          <Link to={`/admin/sessions/${id}/informe`} className="btn-secondary" aria-label="Ver informe de resultados">
+            <BarChart3 className="h-4 w-4" />
+            <span className="hidden sm:inline">Informe</span>
+          </Link>
+          <button onClick={handleExport} disabled={exporting} className="btn-success">
+            {exporting ? <Spinner className="h-4 w-4" /> : <FileSpreadsheet className="h-4 w-4" />}
+            <span className="hidden sm:inline">{exporting ? 'Generando…' : 'Exportar Excel'}</span>
+          </button>
+        </>
       }
     >
       {/* Indicadores */}

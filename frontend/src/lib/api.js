@@ -119,6 +119,8 @@ export const api = {
   updateSession: (id, payload) => request(`/admin/sessions/${id}`, { method: 'PUT', body: payload, auth: true }),
   deleteSession: (id) => request(`/admin/sessions/${id}`, { method: 'DELETE', auth: true }),
   getSessionQr: (id) => request(`/admin/sessions/${id}/qr`, { auth: true }),
+  getInforme: (id) => request(`/admin/sessions/${id}/informe`, { auth: true }),
+  redactarInformeIA: (id) => request(`/admin/sessions/${id}/informe/ia`, { method: 'POST', auth: true }),
   getSessionAttendees: (id) => request(`/admin/sessions/${id}/attendees`, { auth: true }),
   updateAttendee: (sessionId, attendeeId, payload) =>
     request(`/admin/sessions/${sessionId}/attendees/${attendeeId}`, { method: 'PUT', body: payload, auth: true }),

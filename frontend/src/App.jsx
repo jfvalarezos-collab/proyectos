@@ -3,6 +3,7 @@ import Login from './pages/admin/Login.jsx';
 import Dashboard from './pages/admin/Dashboard.jsx';
 import SessionCreate from './pages/admin/SessionCreate.jsx';
 import SessionDetail from './pages/admin/SessionDetail.jsx';
+import Informe from './pages/admin/Informe.jsx';
 import Users from './pages/admin/Users.jsx';
 import Empresas from './pages/admin/Empresas.jsx';
 import Privacidad from './pages/admin/Privacidad.jsx';
@@ -42,6 +43,14 @@ export default function App() {
                 element={
                   <RequireAdmin>
                     <SessionDetail />
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="sessions/:id/informe"
+                element={
+                  <RequireAdmin>
+                    <Informe />
                   </RequireAdmin>
                 }
               />

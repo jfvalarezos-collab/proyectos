@@ -159,12 +159,8 @@ function cliente() {
   return new Anthropic({ timeout: 180_000, maxRetries: 2 });
 }
 
-export async function generarPreguntas({ materialTipo, materialPayload, temasTratados, notas, cantidad }) {
-  const { bloques, extra, fuente } = construirContenido({ materialTipo, materialPayload, temasTratados, notas });
-  const pedido =
-    `${extra ? `${extra}\n\n` : ''}Genera exactamente ${cantidad} preguntas de evaluación a partir de ` +
-    (fuente === 'documento' ? 'el documento adjunto.' : fuente === 'imagenes' ? 'las diapositivas adjuntas.' : 'la información anterior.');
-
+// Llamada genérica a Claude con salida JSON estructurada y errores traducidos para el usuario.
+export async function pedirJson({ sistema, contenido, esquema: schema, effort = 'medium' }) {
   let respuesta;
   try {
     respuesta = await cliente().beta.messages.create({
@@ -173,9 +169,9 @@ export async function generarPreguntas({ materialTipo, materialPayload, temasTra
       // Si el filtro de seguridad rechazara la petición, el servidor la reintenta con otro modelo.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: esquema() } },
-      system: SISTEMA,
-      messages: [{ role: 'user', content: [...bloques, { type: 'text', text: pedido }] }],
+      output_config: { effort, format: { type: 'json_schema', schema } },
+      system: sistema,
+      messages: [{ role: 'user', content: contenido }],
     });
   } catch (err) {
     if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
@@ -194,21 +190,29 @@ export async function generarPreguntas({ materialTipo, materialPayload, temasTra
   }
 
   if (respuesta.stop_reason === 'refusal') {
-    throw errorVisible('La IA no pudo generar preguntas para este material. Escríbelas a mano.', 422);
+    throw errorVisible('La IA no pudo procesar esta solicitud. Hazlo de forma manual.', 422);
   }
   if (respuesta.stop_reason === 'max_tokens') {
-    throw errorVisible('El material es demasiado extenso para generar las preguntas de una vez. Resume el contenido en "Notas para la IA".', 422);
+    throw errorVisible('El material es demasiado extenso para procesarlo de una vez. Resume el contenido en "Notas para la IA".', 422);
   }
   const textoJson = respuesta.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  let datos;
   try {
-    datos = JSON.parse(textoJson);
+    return { datos: JSON.parse(textoJson), modelo: respuesta.model, uso: respuesta.usage };
   } catch {
     throw errorVisible('La IA devolvió una respuesta incompleta. Intenta de nuevo.', 502);
   }
+}
+
+export async function generarPreguntas({ materialTipo, materialPayload, temasTratados, notas, cantidad }) {
+  const { bloques, extra, fuente } = construirContenido({ materialTipo, materialPayload, temasTratados, notas });
+  const pedido =
+    `${extra ? `${extra}\n\n` : ''}Genera exactamente ${cantidad} preguntas de evaluación a partir de ` +
+    (fuente === 'documento' ? 'el documento adjunto.' : fuente === 'imagenes' ? 'las diapositivas adjuntas.' : 'la información anterior.');
+
+  const { datos, modelo, uso } = await pedirJson({ sistema: SISTEMA, contenido: [...bloques, { type: 'text', text: pedido }], esquema: esquema() });
   const preguntas = mezclarOpciones(normalizarPreguntas(datos, cantidad));
   if (preguntas.length < cantidad) {
     throw errorVisible(`La IA solo pudo generar ${preguntas.length} de ${cantidad} preguntas válidas. Intenta de nuevo o complétalas a mano.`, 422);
   }
-  return { preguntas, fuente, modelo: respuesta.model, uso: respuesta.usage };
+  return { preguntas, fuente, modelo, uso };
 }

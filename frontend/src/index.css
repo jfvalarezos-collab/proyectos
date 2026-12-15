@@ -69,3 +69,20 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Impresión / "Guardar como PDF" (informe de capacitación): hoja A4, colores reales de los gráficos. */
+@page {
+  size: A4;
+  margin: 14mm 14mm 16mm;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  details:not([open]) > :not(summary) {
+    display: none;
+  }
+}
