@@ -100,12 +100,10 @@ export default function AttendeeFlow() {
           vertical justo donde más se necesita (canvas + botones siempre visibles). En el
           resto de las pantallas del flujo se muestra completo. */}
       {step !== 'signature' && (
-        <header className="relative overflow-hidden bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 px-4 pb-16 pt-6 text-white">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
-          <div className="pointer-events-none absolute -left-10 bottom-0 h-40 w-40 rounded-full bg-safety-500/25 blur-2xl" />
+        <header className="relative bg-brand-900 px-4 pb-16 pt-6 text-white">
           <div className="relative mx-auto max-w-md">
             <div className="flex items-center gap-2 text-xs font-semibold text-brand-100">
-              <span className="h-7 w-7 rounded-lg bg-gradient-to-br from-safety-400 to-safety-600 grid place-items-center">
+              <span className="h-7 w-7 rounded-lg bg-safety-500 grid place-items-center">
                 <ShieldCheck className="h-4 w-4 text-white" />
               </span>
               Capacitación SST
@@ -214,7 +212,7 @@ export default function AttendeeFlow() {
 
 function CenteredCard({ children }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-brand-50 via-slate-50 to-safety-50 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
       <div className="card p-8 max-w-sm w-full text-center flex flex-col items-center">{children}</div>
     </div>
   );

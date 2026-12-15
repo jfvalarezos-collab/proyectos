@@ -316,7 +316,7 @@ export default function SessionDetail() {
         {/* Lateral */}
         <aside className="space-y-6">
           <div className="card overflow-hidden">
-            <div className="bg-gradient-to-br from-brand-600 to-brand-800 px-5 py-4 text-white">
+            <div className="bg-brand-900 px-5 py-4 text-white">
               <p className="flex items-center gap-2 font-bold">
                 <QrCode className="h-5 w-5" /> Acceso para asistentes
               </p>
@@ -384,7 +384,7 @@ export default function SessionDetail() {
               {attendees.map((a) => {
                 const pct = Math.round((a.aciertos_aprobados / session.num_preguntas) * 100);
                 return (
-                  <li key={a.id} className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-slate-50 animate-fade-up">
+                  <li key={a.id} className="flex items-center gap-3 rounded-xl p-2 hover:bg-slate-50">
                     <Avatar name={a.nombre} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-slate-800">{a.nombre}</p>
@@ -406,7 +406,7 @@ export default function SessionDetail() {
               })}
               {attendees.length === 0 && (
                 <li className="flex flex-col items-center py-8 text-center">
-                  <span className="text-3xl">⏳</span>
+                  <Users className="h-8 w-8 text-slate-300" aria-hidden />
                   <p className="mt-2 text-sm font-semibold text-slate-700">Esperando asistentes</p>
                   <p className="text-xs text-slate-500">Aparecerán aquí apenas firmen.</p>
                 </li>

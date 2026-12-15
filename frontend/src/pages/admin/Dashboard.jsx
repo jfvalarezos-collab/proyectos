@@ -12,6 +12,7 @@ import {
   Lock,
   Sparkles,
   UserRound,
+  HardHat,
 } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { getActividad, parseFecha } from '../../lib/actividades.js';
@@ -89,14 +90,12 @@ export default function Dashboard() {
       }
     >
       {/* Bienvenida */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-700 to-brand-900 p-6 sm:p-8 text-white shadow-lift animate-fade-up">
-        <div className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
-        <div className="pointer-events-none absolute right-24 -bottom-24 h-56 w-56 rounded-full bg-safety-500/30 blur-3xl" />
+      <div className="relative overflow-hidden rounded-2xl bg-brand-900 p-6 sm:p-8 text-white">
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-brand-100 font-medium">
               {saludo()}
-              {user?.nombre ? `, ${user.nombre.split(' ')[0]}` : ''} 👷
+              {user?.nombre ? `, ${user.nombre.split(' ')[0]}` : ''}
             </p>
             <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight">
               Tu equipo seguro empieza aquí
@@ -175,7 +174,7 @@ export default function Dashboard() {
 
           {sessions?.length === 0 && (
             <div className="card flex flex-col items-center px-6 py-16 text-center">
-              <div className="h-20 w-20 rounded-3xl bg-brand-50 grid place-items-center text-4xl">🦺</div>
+              <div className="h-16 w-16 rounded-2xl bg-brand-50 text-brand-600 grid place-items-center"><HardHat className="h-8 w-8" aria-hidden /></div>
               <h4 className="mt-5 text-lg font-bold text-slate-900">
                 {can.editarCapacitaciones ? 'Aún no tienes capacitaciones' : 'Todavía no hay capacitaciones'}
               </h4>
@@ -206,8 +205,7 @@ export default function Dashboard() {
                 <Link
                   key={s.id}
                   to={`/admin/sessions/${s.id}`}
-                  style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
-                  className="card group p-5 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-lift animate-fade-up"
+                  className="card group p-5 transition-colors hover:border-brand-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-100"
                 >
                   <div className="flex items-start gap-4">
                     <div className={`h-12 w-12 shrink-0 rounded-2xl ring-1 grid place-items-center ${act.tone}`}>

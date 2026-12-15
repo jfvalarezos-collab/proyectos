@@ -79,7 +79,7 @@ export function Modal({ open, title, description, onClose, children, footer }) {
 export function Logo({ light = false, compact = false }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="h-9 w-9 shrink-0 rounded-xl bg-gradient-to-br from-safety-400 to-safety-600 grid place-items-center shadow-md">
+      <div className="h-9 w-9 shrink-0 rounded-xl bg-safety-500 grid place-items-center">
         <ShieldCheck className="h-5 w-5 text-white" strokeWidth={2.4} />
       </div>
       {!compact && (
@@ -97,19 +97,19 @@ export function Logo({ light = false, compact = false }) {
 }
 
 const STAT_TONES = {
-  brand: 'from-brand-500 to-brand-700',
-  emerald: 'from-emerald-400 to-emerald-600',
-  safety: 'from-safety-400 to-safety-600',
-  violet: 'from-violet-400 to-violet-600',
+  brand: 'bg-brand-50 text-brand-700 ring-1 ring-brand-100',
+  emerald: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100',
+  safety: 'bg-safety-50 text-safety-600 ring-1 ring-safety-100',
+  violet: 'bg-violet-50 text-violet-700 ring-1 ring-violet-100',
 };
 
 export function StatCard({ icon: Icon, label, value, hint, tone = 'brand' }) {
   return (
-    <div className="card p-5 flex items-start gap-4 animate-fade-up">
+    <div className="card p-5 flex items-start gap-4">
       <div
-        className={`h-12 w-12 shrink-0 rounded-2xl bg-gradient-to-br ${STAT_TONES[tone]} grid place-items-center shadow-md`}
+        className={`h-12 w-12 shrink-0 rounded-xl ${STAT_TONES[tone]} grid place-items-center`}
       >
-        <Icon className="h-6 w-6 text-white" />
+        <Icon className="h-6 w-6" aria-hidden />
       </div>
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-500">{label}</p>

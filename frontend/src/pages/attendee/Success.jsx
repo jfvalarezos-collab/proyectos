@@ -42,7 +42,7 @@ export default function Success({ resultado }) {
   return (
     <div className="text-center space-y-4 py-4">
       <Confetti />
-      <div className="mx-auto h-20 w-20 rounded-3xl bg-gradient-to-br from-emerald-400 to-emerald-600 grid place-items-center shadow-lg animate-pop">
+      <div className="mx-auto h-20 w-20 rounded-2xl bg-emerald-500 grid place-items-center animate-pop">
         <PartyPopper className="h-10 w-10 text-white" />
       </div>
       <div>

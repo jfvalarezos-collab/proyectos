@@ -154,7 +154,7 @@ export default function MaterialEditor({ materialTipo, materialPayload, onChange
       </div>
 
       {(materialTipo === 'video' || materialTipo === 'presentacion') && (
-        <div className="space-y-4 animate-fade-up">
+        <div className="space-y-4">
           <div>
             <label className="label">Enlace del material</label>
             <div className="relative">
@@ -176,7 +176,7 @@ export default function MaterialEditor({ materialTipo, materialPayload, onChange
       )}
 
       {materialTipo === 'texto' && (
-        <div className="space-y-4 animate-fade-up">
+        <div className="space-y-4">
           <div>
             <label className="label">Contenido de la capacitación</label>
             <textarea
@@ -199,7 +199,7 @@ export default function MaterialEditor({ materialTipo, materialPayload, onChange
       )}
 
       {materialTipo === 'imagenes' && (
-        <div className="space-y-4 animate-fade-up">
+        <div className="space-y-4">
           <div>
             <label className="label">Presentación completa</label>
             <UploadBox

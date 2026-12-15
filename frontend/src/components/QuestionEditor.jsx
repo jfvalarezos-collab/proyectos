@@ -32,7 +32,7 @@ export default function QuestionEditor({ preguntas, onChange }) {
       <div className="flex items-center gap-3">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-brand-500 to-emerald-500 transition-all duration-500"
+            className="h-full rounded-full bg-brand-600 transition-all duration-300"
             style={{ width: `${(completas / preguntas.length) * 100}%` }}
           />
         </div>

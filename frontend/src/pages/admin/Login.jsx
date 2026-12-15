@@ -41,9 +41,7 @@ export default function Login() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       {/* Panel de marca */}
-      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-800 via-brand-900 to-brand-950 p-12 text-white">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-brand-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-safety-500/20 blur-3xl" />
+      <div className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-brand-950 p-12 text-white">
 
         <Logo light />
 
@@ -52,7 +50,7 @@ export default function Login() {
             <h2 className="text-4xl font-extrabold leading-tight tracking-tight">
               Capacitaciones que
               <br />
-              <span className="bg-gradient-to-r from-safety-400 to-amber-300 bg-clip-text text-transparent">
+              <span className="text-safety-400">
                 sí se cumplen.
               </span>
             </h2>
@@ -82,7 +80,7 @@ export default function Login() {
 
       {/* Formulario */}
       <div className="flex items-center justify-center bg-slate-50 px-4 py-12">
-        <div className="w-full max-w-sm animate-fade-up">
+        <div className="w-full max-w-sm">
           <div className="lg:hidden mb-8 flex justify-center">
             <Logo />
           </div>

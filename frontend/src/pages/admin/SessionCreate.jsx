@@ -110,7 +110,7 @@ export default function SessionCreate() {
     <AdminLayout title="Nueva capacitación" subtitle="Completa los 3 pasos y comparte el QR" backTo="/admin">
       <form onSubmit={onSubmit} className="mx-auto max-w-4xl space-y-6">
         {/* Paso 1 */}
-        <section className="card p-5 sm:p-7 animate-fade-up">
+        <section className="card p-5 sm:p-7">
           <SectionTitle icon={ClipboardList} step={1} title="Datos generales" subtitle="Información del registro de asistencia" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -161,7 +161,7 @@ export default function SessionCreate() {
         </section>
 
         {/* Paso 2 */}
-        <section className="card p-5 sm:p-7 animate-fade-up">
+        <section className="card p-5 sm:p-7">
           <SectionTitle icon={BookOpen} step={2} title="Material de la capacitación" subtitle="Lo que verá el trabajador antes de la evaluación" />
           <MaterialEditor
             materialTipo={materialTipo}
@@ -174,7 +174,7 @@ export default function SessionCreate() {
         </section>
 
         {/* Paso 3 */}
-        <section className="card p-5 sm:p-7 animate-fade-up">
+        <section className="card p-5 sm:p-7">
           <SectionTitle icon={ListChecks} step={3} title="Evaluación" subtitle="Preguntas de opción múltiple para validar lo aprendido" />
           <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {[5, 10].map((n) => {

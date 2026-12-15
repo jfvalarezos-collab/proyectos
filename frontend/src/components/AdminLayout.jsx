@@ -126,7 +126,7 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
     }`;
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-gradient-to-b from-brand-900 via-brand-900 to-brand-950 px-4 py-6">
+    <div className="flex h-full flex-col bg-brand-950 px-4 py-6">
       <div className="px-2">
         <Logo light />
       </div>
@@ -161,7 +161,7 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
       <div className="mt-auto space-y-4">
         {can.editarCapacitaciones && (
           <div className="rounded-2xl bg-white/10 p-4 text-brand-100">
-            <p className="text-sm font-bold text-white">💡 Consejo</p>
+            <p className="text-sm font-bold text-white">Consejo</p>
             <p className="mt-1 text-xs leading-relaxed">
               Proyecta el QR al inicio de la charla: los asistentes se registran mientras tú presentas.
             </p>
@@ -211,8 +211,8 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
       {/* Menú desplegable (celular / tablet) */}
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 animate-fade-up">
+          <div className="absolute inset-0 bg-slate-900/60" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-72">
             {sidebar}
             <button
               onClick={() => setOpen(false)}
@@ -226,7 +226,7 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
       )}
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
           <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-4 sm:px-6">
             <button
               onClick={() => setOpen(true)}
