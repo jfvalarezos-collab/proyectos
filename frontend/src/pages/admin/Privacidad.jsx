@@ -15,6 +15,7 @@ const ACCIONES = {
   'usuario.restablecer_clave': 'Restableció una contraseña',
   'empresa.crear': 'Registró una empresa',
   'empresa.editar': 'Editó una empresa',
+  'ia.generar_preguntas': 'Generó preguntas con IA',
 };
 
 function fecha(sqliteUtc) {

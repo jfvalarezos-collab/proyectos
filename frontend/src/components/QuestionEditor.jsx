@@ -96,6 +96,11 @@ export default function QuestionEditor({ preguntas, onChange }) {
                 );
               })}
             </div>
+            {p.explicacion && (
+              <p className="mt-2 rounded-lg bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
+                <span className="font-semibold text-slate-700">Por qué es la correcta (según la IA):</span> {p.explicacion}
+              </p>
+            )}
             <p className="hint mt-2">Toca el círculo de la opción correcta (queda en verde).</p>
           </div>
         );

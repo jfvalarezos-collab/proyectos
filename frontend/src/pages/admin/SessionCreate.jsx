@@ -7,6 +7,7 @@ import { ACTIVIDADES } from '../../lib/actividades.js';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import MaterialEditor, { materialTieneContenido } from '../../components/MaterialEditor.jsx';
 import QuestionEditor, { emptyQuestions } from '../../components/QuestionEditor.jsx';
+import GenerarPreguntasIA from '../../components/GenerarPreguntasIA.jsx';
 import { SectionTitle, Alert, Spinner, IconInput } from '../../components/ui.jsx';
 
 function todayDDMMAAAA() {
@@ -207,6 +208,13 @@ export default function SessionCreate() {
           <p className="hint mb-5">
             Si cambias la cantidad después de haber escrito preguntas, el formulario se reinicia en blanco.
           </p>
+          <GenerarPreguntasIA
+            materialTipo={materialTipo}
+            materialPayload={materialPayload}
+            temasTratados={form.temasTratados}
+            preguntas={preguntas}
+            onGeneradas={setPreguntas}
+          />
           <QuestionEditor preguntas={preguntas} onChange={setPreguntas} />
         </section>
 

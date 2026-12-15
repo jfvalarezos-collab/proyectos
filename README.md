@@ -153,6 +153,22 @@ En el paso 2 ("Material") hay una sola zona para cargarlo; el tipo se detecta so
 - *Más opciones* conserva el editor anterior: escribir el contenido como texto o elegir el tipo a
   mano. Las capacitaciones creadas antes siguen mostrándose igual.
 
+## Preguntas generadas con IA
+
+En el paso 3 ("Evaluación") y en el detalle de cada capacitación, el botón **Generar preguntas**
+envía el material a Claude (modelo `claude-opus-5-5`, de Anthropic) y coloca 5 o 10 preguntas en el
+editor, con una breve explicación de por qué cada respuesta es correcta. **Nada se guarda solo:**
+el facilitador revisa, corrige y guarda como siempre.
+
+- Qué lee Claude: el PDF del material (incluye PowerPoint y Word ya convertidos), las imágenes de
+  las diapositivas o el texto escrito. Los videos y enlaces externos no los puede ver: para esos se
+  escribe un resumen en *Notas para la IA*.
+- La clave `ANTHROPIC_API_KEY` vive solo en el servidor. Sin ella el botón aparece desactivado.
+- Límite: 20 generaciones por usuario y por hora. Cada generación queda en la bitácora.
+- La posición de la respuesta correcta se reparte al azar entre A, B, C y D.
+- Privacidad: el material de la capacitación sale hacia la API de Anthropic para generar las
+  preguntas; no incluye datos de los asistentes.
+
 ## Flujo de uso
 
 1. En `/admin`, inicia sesión con el usuario/clave que configuraste en `.env`.

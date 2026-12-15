@@ -135,6 +135,8 @@ export const api = {
     request(`/admin/sessions/${id}/questions`, { method: 'PUT', body: { preguntas }, auth: true }),
   uploadFiles: (formData) => request('/admin/uploads', { method: 'POST', body: formData, auth: true, isForm: true }),
   uploadMaterial: (formData, onProgress) => uploadWithProgress('/admin/uploads/material', formData, onProgress),
+  iaEstado: () => request('/admin/ia/estado', { auth: true }),
+  generarPreguntas: (payload) => request('/admin/ia/preguntas', { method: 'POST', body: payload, auth: true }),
   getTrabajo: (id) => request(`/admin/uploads/trabajos/${id}`, { auth: true }),
   exportSession: (id) => downloadWithAuth(`/admin/sessions/${id}/export`),
   downloadDatabaseBackup: () => downloadWithAuth('/admin/backup'),

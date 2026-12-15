@@ -27,6 +27,7 @@ import { getActividad } from '../../lib/actividades.js';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import MaterialEditor, { materialTieneContenido } from '../../components/MaterialEditor.jsx';
 import QuestionEditor from '../../components/QuestionEditor.jsx';
+import GenerarPreguntasIA from '../../components/GenerarPreguntasIA.jsx';
 import EmpresaSelect from '../../components/EmpresaSelect.jsx';
 import AsistenteModal from '../../components/AsistenteModal.jsx';
 import { SectionTitle, Alert, Spinner, Avatar, StatCard, IconInput } from '../../components/ui.jsx';
@@ -303,6 +304,16 @@ export default function SessionDetail() {
               title="Evaluación"
               subtitle={`${session.num_preguntas} preguntas · mínimo ${session.num_preguntas === 10 ? '70%' : '60%'} para aprobar`}
             />
+            {!soloLectura && (
+              <GenerarPreguntasIA
+                sessionId={id}
+                materialTipo={session.material_tipo}
+                materialPayload={session.material_payload}
+                temasTratados={session.temas_tratados}
+                preguntas={preguntas}
+                onGeneradas={setPreguntas}
+              />
+            )}
             <QuestionEditor preguntas={preguntas} onChange={setPreguntas} />
           </section>
           </fieldset>
