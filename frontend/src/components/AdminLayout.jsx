@@ -10,6 +10,8 @@ import {
   ChevronLeft,
   Users,
   KeyRound,
+  Building2,
+  ShieldCheck,
 } from 'lucide-react';
 import { api, clearAdminToken } from '../lib/api.js';
 import { ROLES, useAuth } from '../lib/auth.jsx';
@@ -147,6 +149,16 @@ export default function AdminLayout({ title, subtitle, backTo, actions, children
         {can.gestionarUsuarios && (
           <NavLink to="/admin/users" className={navItem} onClick={() => setOpen(false)}>
             <Users className="h-5 w-5" /> Usuarios
+          </NavLink>
+        )}
+        {can.gestionarUsuarios && (
+          <NavLink to="/admin/empresas" className={navItem} onClick={() => setOpen(false)}>
+            <Building2 className="h-5 w-5" /> Empresas
+          </NavLink>
+        )}
+        {can.gestionarUsuarios && (
+          <NavLink to="/admin/privacidad" className={navItem} onClick={() => setOpen(false)}>
+            <ShieldCheck className="h-5 w-5" /> Protección de datos
           </NavLink>
         )}
         {can.respaldo && (

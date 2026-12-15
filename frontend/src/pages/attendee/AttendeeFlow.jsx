@@ -34,7 +34,7 @@ export default function AttendeeFlow() {
   const [session, setSession] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [step, setStep] = useState('loading');
-  const [formData, setFormData] = useState({ nombre: '', cedula: '', cargo: '' });
+  const [formData, setFormData] = useState({ nombre: '', cedula: '', cargo: '', consentimiento: false });
   const [ultimoResultado, setUltimoResultado] = useState(null);
 
   const participantToken = token ? getParticipantToken(token) : null;
@@ -185,6 +185,7 @@ export default function AttendeeFlow() {
           {step === 'form' && (
             <AttendeeForm
               initial={formData}
+              privacidad={session.privacidad}
               onNext={(data) => {
                 setFormData(data);
                 setStep('signature');

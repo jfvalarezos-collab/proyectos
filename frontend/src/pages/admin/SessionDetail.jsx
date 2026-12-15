@@ -19,6 +19,7 @@ import {
   CalendarDays,
   UserRound,
   Radio,
+  Pencil,
 } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../lib/auth.jsx';
@@ -26,6 +27,8 @@ import { getActividad } from '../../lib/actividades.js';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import MaterialEditor, { materialTieneContenido } from '../../components/MaterialEditor.jsx';
 import QuestionEditor from '../../components/QuestionEditor.jsx';
+import EmpresaSelect from '../../components/EmpresaSelect.jsx';
+import AsistenteModal from '../../components/AsistenteModal.jsx';
 import { SectionTitle, Alert, Spinner, Avatar, StatCard, IconInput } from '../../components/ui.jsx';
 
 function horaRegistro(createdAt) {
@@ -46,6 +49,7 @@ export default function SessionDetail() {
   const [savedMsg, setSavedMsg] = useState('');
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [asistenteSel, setAsistenteSel] = useState(null);
   const { can } = useAuth();
   // Rol de consulta: ve todo, pero no puede modificar (el backend también lo bloquea).
   const soloLectura = !can.editarCapacitaciones;
@@ -68,12 +72,16 @@ export default function SessionDetail() {
     load();
   }, [load]);
 
+  const refreshAttendees = useCallback(
+    () => api.getSessionAttendees(id).then(setAttendees).catch(() => {}),
+    [id]
+  );
+
   useEffect(() => {
-    const refreshAttendees = () => api.getSessionAttendees(id).then(setAttendees).catch(() => {});
     refreshAttendees();
     const interval = setInterval(refreshAttendees, 5000);
     return () => clearInterval(interval);
-  }, [id]);
+  }, [refreshAttendees]);
 
   const promedio = useMemo(() => {
     if (!attendees.length || !session?.num_preguntas) return null;
@@ -108,6 +116,7 @@ export default function SessionDetail() {
         materialTipo: session.material_tipo,
         materialPayload: session.material_payload,
         facilitadorNombre: session.facilitador_nombre,
+        empresaId: session.empresa_id ?? null,
       });
       await api.setQuestions(id, preguntas);
       setSavedMsg('¡Cambios guardados correctamente!');
@@ -264,6 +273,9 @@ export default function SessionDetail() {
               </div>
             </div>
             <div className="mt-4">
+              <EmpresaSelect id="empresa-detalle" value={session.empresa_id} onChange={(v) => setField('empresa_id', v)} />
+            </div>
+            <div className="mt-4">
               <label className="label">Temas tratados</label>
               <textarea
                 className="input h-24"
@@ -401,6 +413,16 @@ export default function SessionDetail() {
                     >
                       {a.aciertos_aprobados}/{session.num_preguntas}
                     </span>
+                    {!soloLectura && (
+                      <button
+                        onClick={() => setAsistenteSel(a)}
+                        className="btn-ghost p-2"
+                        title="Corregir o eliminar"
+                        aria-label={`Corregir o eliminar el registro de ${a.nombre}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
                   </li>
                 );
               })}
@@ -415,6 +437,15 @@ export default function SessionDetail() {
           </div>
         </aside>
       </div>
+
+      {asistenteSel && (
+        <AsistenteModal
+          sessionId={id}
+          asistente={asistenteSel}
+          onClose={() => setAsistenteSel(null)}
+          onCambio={refreshAttendees}
+        />
+      )}
     </AdminLayout>
   );
 }

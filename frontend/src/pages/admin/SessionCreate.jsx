@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import EmpresaSelect from '../../components/EmpresaSelect.jsx';
 import { ClipboardList, BookOpen, ListChecks, Rocket, MapPin, Building2, CalendarDays, Hash, UserRound } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { ACTIVIDADES } from '../../lib/actividades.js';
@@ -52,6 +53,7 @@ export default function SessionCreate() {
     actividadOtraDetalle: '',
     temasTratados: '',
     facilitadorNombre: '',
+    empresaId: null,
   });
   const [materialTipo, setMaterialTipo] = useState('texto');
   const [materialPayload, setMaterialPayload] = useState({});
@@ -157,6 +159,10 @@ export default function SessionCreate() {
           <div className="mt-5">
             <label className="label">Técnico en SST / facilitador responsable</label>
             <IconInput icon={UserRound} value={form.facilitadorNombre} onChange={(e) => set('facilitadorNombre', e.target.value)} />
+          </div>
+
+          <div className="mt-5">
+            <EmpresaSelect value={form.empresaId} onChange={(v) => set('empresaId', v)} />
           </div>
         </section>
 

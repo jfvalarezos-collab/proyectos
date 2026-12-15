@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import db from '../db/db.js';
+import { registrar } from '../services/audit.service.js';
 
 const router = Router();
 
@@ -23,6 +24,7 @@ router.get('/', (req, res, next) => {
     return next(err);
   }
 
+  registrar(req, 'respaldo.descargar', { entidad: 'database' });
   const fecha = new Date().toISOString().slice(0, 10);
   res.download(tmpPath, `respaldo-sst-${fecha}.db`, (err) => {
     // El archivo temporal contiene todos los datos: se borra siempre, haya o no error.

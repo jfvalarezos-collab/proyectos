@@ -4,7 +4,11 @@ import db from '../db/db.js';
 import { buildSessionQrDataUrl, buildSessionUrl } from '../services/qr.service.js';
 import questionsRouter from './questions.routes.js';
 import exportRouter from './export.routes.js';
-import { validarCamposSesion, validarMaterial } from '../services/validation.js';
+import { validarCamposSesion, validarMaterial, LIMITES, textoValido } from '../services/validation.js';
+import { requireRole } from '../middleware/requireAdmin.js';
+import { cifrar, descifrarAsistente, enmascararCedula } from '../services/crypto.service.js';
+import { validarCedulaEcuatoriana } from '../services/cedula.js';
+import { registrar } from '../services/audit.service.js';
 
 const router = Router();
 
@@ -24,6 +28,15 @@ router.use((req, res, next) => {
   next();
 });
 
+// empresaId: undefined = no se toca; null/'' = sin empresa; otro = debe existir y estar activa.
+function validarEmpresa(empresaId) {
+  if (empresaId === undefined || empresaId === null || empresaId === '') return null;
+  const e = db.prepare('SELECT activo FROM empresas WHERE id = ?').get(String(empresaId));
+  if (!e) return 'La empresa seleccionada no existe';
+  if (!e.activo) return 'La empresa seleccionada está desactivada';
+  return null;
+}
+
 function puedeVer(user, session) {
   return user.rol !== 'facilitador' || session.created_by === user.id;
 }
@@ -33,8 +46,9 @@ router.get('/', (req, res) => {
   const rows = db
     .prepare(
       `SELECT s.*, (SELECT COUNT(*) FROM attendees a WHERE a.session_id = s.id) AS total_asistentes,
-              u.nombre AS creado_por_nombre
+              u.nombre AS creado_por_nombre, e.nombre AS empresa_nombre
        FROM sessions s LEFT JOIN users u ON u.id = s.created_by
+       LEFT JOIN empresas e ON e.id = s.empresa_id
        ${soloPropias ? 'WHERE s.created_by = ?' : ''}
        ORDER BY s.created_at DESC`
     )
@@ -47,7 +61,8 @@ router.post('/', (req, res) => {
   if (!b.ciudad || !b.lugar || !b.fecha || !b.actividadTipo) {
     return res.status(400).json({ error: 'ciudad, lugar, fecha y actividadTipo son requeridos' });
   }
-  const invalido = validarCamposSesion(b) || validarMaterial(b.materialTipo, b.materialPayload);
+  const invalido =
+    validarCamposSesion(b) || validarMaterial(b.materialTipo, b.materialPayload) || validarEmpresa(b.empresaId);
   if (invalido) return res.status(400).json({ error: invalido });
 
   // La evaluación solo admite dos modalidades fijas: 5 o 10 preguntas. Si no se envía,
@@ -63,9 +78,9 @@ router.post('/', (req, res) => {
   db.prepare(
     `INSERT INTO sessions
       (id, formato_codigo, ciudad, lugar, fecha, actividad_tipo, actividad_otra_detalle,
-       temas_tratados, material_tipo, material_payload, facilitador_nombre, qr_token, num_preguntas, created_by)
+       temas_tratados, material_tipo, material_payload, facilitador_nombre, qr_token, num_preguntas, created_by, empresa_id)
      VALUES (@id, @formato_codigo, @ciudad, @lugar, @fecha, @actividad_tipo, @actividad_otra_detalle,
-       @temas_tratados, @material_tipo, @material_payload, @facilitador_nombre, @qr_token, @num_preguntas, @created_by)`
+       @temas_tratados, @material_tipo, @material_payload, @facilitador_nombre, @qr_token, @num_preguntas, @created_by, @empresa_id)`
   ).run({
     id,
     formato_codigo: b.formatoCodigo || 'FT-SST-02',
@@ -81,6 +96,7 @@ router.post('/', (req, res) => {
     qr_token: qrToken,
     num_preguntas: numPreguntas,
     created_by: req.user.id,
+    empresa_id: b.empresaId || null,
   });
 
   // Preguntas vacías por defecto (5 o 10 según la modalidad elegida), listas para editar
@@ -122,7 +138,9 @@ router.put('/:id', (req, res) => {
   if (!existing) return res.status(404).json({ error: 'Sesión no encontrada' });
   const b = req.body ?? {};
   const invalido =
-    validarCamposSesion(b) || validarMaterial(b.materialTipo ?? existing.material_tipo, b.materialPayload);
+    validarCamposSesion(b) ||
+    validarMaterial(b.materialTipo ?? existing.material_tipo, b.materialPayload) ||
+    validarEmpresa(b.empresaId);
   if (invalido) return res.status(400).json({ error: invalido });
 
   db.prepare(
@@ -131,7 +149,7 @@ router.put('/:id', (req, res) => {
       actividad_tipo = @actividad_tipo, actividad_otra_detalle = @actividad_otra_detalle,
       temas_tratados = @temas_tratados, material_tipo = @material_tipo,
       material_payload = @material_payload, facilitador_nombre = @facilitador_nombre,
-      published = @published
+      published = @published, empresa_id = @empresa_id
      WHERE id = @id`
   ).run({
     id: req.params.id,
@@ -146,6 +164,7 @@ router.put('/:id', (req, res) => {
     material_payload: b.materialPayload ? JSON.stringify(b.materialPayload) : existing.material_payload,
     facilitador_nombre: b.facilitadorNombre ?? existing.facilitador_nombre,
     published: b.published !== undefined ? (b.published ? 1 : 0) : existing.published,
+    empresa_id: b.empresaId === undefined ? existing.empresa_id : b.empresaId || null,
   });
 
   const row = db.prepare('SELECT * FROM sessions WHERE id = ?').get(req.params.id);
@@ -153,8 +172,14 @@ router.put('/:id', (req, res) => {
 });
 
 router.delete('/:id', (req, res) => {
+  const s = db.prepare('SELECT temas_tratados, fecha FROM sessions WHERE id = ?').get(req.params.id);
   const info = db.prepare('DELETE FROM sessions WHERE id = ?').run(req.params.id);
   if (info.changes === 0) return res.status(404).json({ error: 'Sesión no encontrada' });
+  registrar(req, 'capacitacion.eliminar', {
+    entidad: 'session',
+    entidadId: req.params.id,
+    detalle: `${s?.fecha ?? ''} ${(s?.temas_tratados ?? '').slice(0, 80)}`,
+  });
   res.status(204).end();
 });
 
@@ -166,11 +191,74 @@ router.get('/:id/qr', async (req, res) => {
   res.json({ url, dataUrl });
 });
 
+// Listado en pantalla: cédula enmascarada y SIN firma (la firma solo sale en el Excel).
+// Minimiza la exposición de datos personales en el navegador del panel.
 router.get('/:id/attendees', (req, res) => {
   const rows = db
-    .prepare('SELECT * FROM attendees WHERE session_id = ? ORDER BY created_at')
+    .prepare(
+      `SELECT id, session_id, nombre, cedula, cargo, aciertos_aprobados, created_at, consentimiento_at
+       FROM attendees WHERE session_id = ? ORDER BY created_at`
+    )
     .all(req.params.id);
-  res.json(rows);
+  res.json(rows.map((r) => ({ ...r, cedula: enmascararCedula(descifrarAsistente(r).cedula) })));
+});
+
+// Derecho de rectificación (LOPDP): corregir nombre, cédula o cargo de un asistente.
+router.put('/:id/attendees/:attendeeId', requireRole('administrador', 'facilitador'), (req, res) => {
+  const a = db
+    .prepare('SELECT * FROM attendees WHERE id = ? AND session_id = ?')
+    .get(req.params.attendeeId, req.params.id);
+  if (!a) return res.status(404).json({ error: 'Asistente no encontrado' });
+
+  const b = req.body ?? {};
+  const nombre = b.nombre === undefined ? a.nombre : String(b.nombre).trim();
+  const cargo = b.cargo === undefined ? a.cargo : String(b.cargo).trim();
+  if (!nombre || !textoValido(nombre, LIMITES.nombre)) return res.status(400).json({ error: 'Nombre inválido' });
+  if (!cargo || !textoValido(cargo, LIMITES.nombre)) return res.status(400).json({ error: 'Cargo inválido' });
+
+  let cedula = a.cedula;
+  if (b.cedula !== undefined) {
+    const c = String(b.cedula).trim();
+    if (!validarCedulaEcuatoriana(c)) return res.status(400).json({ error: 'Cédula ecuatoriana inválida' });
+    const dup = db
+      .prepare('SELECT id, cedula FROM attendees WHERE session_id = ? AND id <> ?')
+      .all(req.params.id, a.id)
+      .some((o) => descifrarAsistente(o).cedula === c);
+    if (dup) return res.status(409).json({ error: 'Esa cédula ya está registrada en esta capacitación' });
+    cedula = cifrar(c);
+  }
+
+  db.prepare('UPDATE attendees SET nombre = ?, cedula = ?, cargo = ? WHERE id = ?').run(nombre, cedula, cargo, a.id);
+  const cambios = ['nombre', 'cedula', 'cargo'].filter((k) => b[k] !== undefined).join(', ');
+  registrar(req, 'asistente.rectificar', { entidad: 'attendee', entidadId: a.id, detalle: `Campos: ${cambios}` });
+  res.json({ ok: true });
+});
+
+// Derecho de eliminación (LOPDP): borrar el registro de un asistente a pedido del titular.
+// Se borra también su progreso y sus intentos de evaluación en esa capacitación.
+router.delete('/:id/attendees/:attendeeId', requireRole('administrador', 'facilitador'), (req, res) => {
+  const a = db
+    .prepare('SELECT id, nombre, participant_token FROM attendees WHERE id = ? AND session_id = ?')
+    .get(req.params.attendeeId, req.params.id);
+  if (!a) return res.status(404).json({ error: 'Asistente no encontrado' });
+
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM attendees WHERE id = ?').run(a.id);
+    db.prepare('DELETE FROM quiz_attempts WHERE session_id = ? AND participant_token = ?').run(req.params.id, a.participant_token);
+    db.prepare('DELETE FROM content_progress WHERE session_id = ? AND participant_token = ?').run(req.params.id, a.participant_token);
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  const ses = db.prepare('SELECT temas_tratados, fecha FROM sessions WHERE id = ?').get(req.params.id);
+  registrar(req, 'asistente.eliminar', {
+    entidad: 'attendee',
+    entidadId: a.id,
+    detalle: `${(ses?.temas_tratados || 'Capacitación').slice(0, 80)} (${ses?.fecha ?? ''})`,
+  });
+  res.status(204).end();
 });
 
 router.use('/:id/questions', questionsRouter);

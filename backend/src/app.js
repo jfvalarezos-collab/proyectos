@@ -10,6 +10,8 @@ import publicRoutes from './routes/public.routes.js';
 import backupRoutes from './routes/backup.routes.js';
 import { requireAuth, requireRole } from './middleware/requireAdmin.js';
 import usersRoutes from './routes/users.routes.js';
+import empresasRoutes from './routes/empresas.routes.js';
+import privacidadRoutes from './routes/privacidad.routes.js';
 import { securityHeaders, restrictedCors, loginLimiter, publicLimiter } from './middleware/security.js';
 import { uploadsDir } from './config/storage.js';
 
@@ -42,6 +44,8 @@ app.use('/api/admin/sessions', requireAuth, sessionsRoutes);
 // El respaldo contiene toda la base de datos (incluidos los hash de contraseñas): solo admin.
 app.use('/api/admin/backup', requireAuth, requireRole('administrador'), backupRoutes);
 app.use('/api/admin/users', requireAuth, requireRole('administrador'), usersRoutes);
+app.use('/api/admin/empresas', requireAuth, empresasRoutes);
+app.use('/api/admin/privacidad', requireAuth, requireRole('administrador'), privacidadRoutes);
 app.use('/api/public', publicRoutes);
 
 // Sirve el frontend ya compilado (frontend/dist) en este mismo puerto, para poder

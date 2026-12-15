@@ -13,6 +13,7 @@ import {
   Sparkles,
   UserRound,
   HardHat,
+  Briefcase,
 } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { getActividad, parseFecha } from '../../lib/actividades.js';
@@ -39,6 +40,7 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [filtro, setFiltro] = useState('todas');
+  const [empresa, setEmpresa] = useState('');
 
   useEffect(() => {
     api
@@ -67,12 +69,21 @@ export default function Dashboard() {
     return (sessions ?? []).filter((s) => {
       if (filtro === 'abiertas' && !s.published) return false;
       if (filtro === 'cerradas' && s.published) return false;
+      if (empresa === '__sin' && s.empresa_id) return false;
+      if (empresa && empresa !== '__sin' && s.empresa_id !== empresa) return false;
       if (!q) return true;
-      return [s.temas_tratados, s.ciudad, s.lugar, s.facilitador_nombre, s.fecha, s.creado_por_nombre]
+      return [s.temas_tratados, s.ciudad, s.lugar, s.facilitador_nombre, s.fecha, s.creado_por_nombre, s.empresa_nombre]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(q));
     });
-  }, [sessions, query, filtro]);
+  }, [sessions, query, filtro, empresa]);
+
+  // Empresas presentes en las capacitaciones visibles para este usuario (para el filtro).
+  const empresasEnUso = useMemo(() => {
+    const m = new Map();
+    for (const s of sessions ?? []) if (s.empresa_id) m.set(s.empresa_id, s.empresa_nombre);
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [sessions]);
 
   const hoy = new Date().toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -143,8 +154,23 @@ export default function Dashboard() {
                 placeholder="Buscar por tema, lugar, facilitador…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label="Buscar capacitaciones"
               />
             </div>
+            {empresasEnUso.length > 0 && (
+              <select
+                className="input sm:w-52"
+                aria-label="Filtrar por empresa"
+                value={empresa}
+                onChange={(e) => setEmpresa(e.target.value)}
+              >
+                <option value="">Todas las empresas</option>
+                {empresasEnUso.map(([id, nombre]) => (
+                  <option key={id} value={id}>{nombre}</option>
+                ))}
+                <option value="__sin">Sin empresa asignada</option>
+              </select>
+            )}
             <div className="inline-flex rounded-xl bg-slate-100 p-1">
               {FILTROS.map((f) => (
                 <button
@@ -242,6 +268,12 @@ export default function Dashboard() {
                         {s.ciudad} · {s.lugar}
                       </span>
                     </span>
+                    {s.empresa_nombre && (
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <Briefcase className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                        <span className="truncate font-medium text-slate-700">{s.empresa_nombre}</span>
+                      </span>
+                    )}
                     {can.verCreador && (
                       <span className="inline-flex items-center gap-1.5 min-w-0">
                         <UserRound className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />

@@ -45,6 +45,13 @@ router.get('/sessions/:token', loadSession, (req, res) => {
     materialTipo: material_tipo,
     materialPayload: material_payload,
     facilitadorNombre: facilitador_nombre,
+    // Para el aviso de privacidad: quién es responsable de los datos y a quién escribir.
+    privacidad: (() => {
+      const e = session.empresa_id
+        ? db.prepare('SELECT nombre, contacto_privacidad FROM empresas WHERE id = ?').get(session.empresa_id)
+        : null;
+      return { empresa: e?.nombre ?? '', contacto: e?.contacto_privacidad || process.env.PRIVACY_CONTACT || '' };
+    })(),
     questions,
   });
 });

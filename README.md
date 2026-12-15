@@ -188,9 +188,35 @@ Medidas activas (backend en `backend/src/middleware/security.js` y `backend/src/
   verificados en el backend en cada petición, token de sesión de 12 horas. Ver "Usuarios y roles".
 - **`.env` nunca se sube a GitHub** (está en `backend/.gitignore`).
 
-Pendientes que requieren decisión (cambian la base de datos o versiones mayores):
-cifrado de cédula/firma en la base de datos, y actualizar `exceljs`, `uuid`,
-`react-router-dom` y `vite` a sus versiones mayores para cerrar las alertas de `npm audit` restantes.
+Pendiente: actualizar `exceljs`, `uuid`, `react-router-dom` y `vite` a sus versiones mayores para
+cerrar las alertas de `npm audit` restantes.
+
+## Protección de datos personales (LOPDP)
+
+Medidas técnicas para cumplir lo básico de la Ley Orgánica de Protección de Datos Personales.
+**No sustituyen la revisión de un abogado** (política de privacidad formal, registro de
+actividades de tratamiento, contratos de encargo con las empresas cliente, etc.).
+
+- **Cifrado de cédulas y firmas** (AES-256-GCM, `backend/src/services/crypto.service.js`). Se
+  activa definiendo `DATA_ENCRYPTION_KEY` en el servidor; al arrancar con la clave, los registros
+  existentes se cifran automáticamente. Un respaldo o una copia de `app.db` no muestra esos datos
+  sin la clave. **Si la clave se pierde, esos datos no se pueden recuperar.**
+- **Minimización:** el celular del asistente nunca recibe de vuelta la cédula ni la firma; el panel
+  muestra la cédula enmascarada (`17******65`) y no descarga firmas. Los datos completos solo
+  salen en el Excel oficial.
+- **Consentimiento:** antes de firmar, el asistente lee un aviso de privacidad (responsable,
+  datos, finalidad, derechos y contacto) y debe aceptarlo; se guarda fecha y versión del aviso
+  (`AVISO_PRIVACIDAD_VERSION` en `attendees.routes.js`; súbela si cambias el texto del aviso).
+- **Derechos del titular:** en el detalle de la capacitación, el lápiz de cada asistente permite
+  **corregir** nombre, cédula o cargo, o **eliminar** su registro (con sus intentos y progreso).
+- **Bitácora:** exportaciones de Excel, descargas de respaldo, correcciones y eliminaciones de
+  asistentes, y cambios de usuarios y empresas quedan registrados (menú *Protección de datos*,
+  solo administrador).
+- **Respaldo automático diario** en `<STORAGE_DIR>/data/respaldos` (14 días por defecto). Está en el
+  mismo volumen que la base: descarga además una copia manual y guárdala fuera del servidor.
+- **Empresas:** cada capacitación puede asignarse a una empresa cliente (menú *Empresas*). Su
+  nombre y contacto de privacidad aparecen en el aviso del asistente, y el panel filtra por empresa.
+  Solo el equipo propio ingresa al panel; el facilitador sigue viendo solo sus capacitaciones.
 
 ## Estructura del proyecto
 

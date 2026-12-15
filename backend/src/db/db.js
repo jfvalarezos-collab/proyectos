@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { dataDir } from '../config/storage.js';
+import { cifrar, cifradoActivo, avisarSiNoHayClave } from '../services/crypto.service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,6 +33,41 @@ if (!sessionCols.some((c) => c.name === 'created_by')) {
   db.exec('ALTER TABLE sessions ADD COLUMN created_by TEXT REFERENCES users(id) ON DELETE SET NULL');
 }
 db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_created_by ON sessions(created_by)');
+
+// Migración aditiva: empresa a la que pertenece cada capacitación (NULL = sin asignar).
+if (!sessionCols.some((c) => c.name === 'empresa_id')) {
+  db.exec('ALTER TABLE sessions ADD COLUMN empresa_id TEXT REFERENCES empresas(id) ON DELETE SET NULL');
+}
+db.exec('CREATE INDEX IF NOT EXISTS idx_sessions_empresa ON sessions(empresa_id)');
+
+// Migración aditiva: consentimiento del asistente para el tratamiento de sus datos (LOPDP).
+// Los registros anteriores quedan con NULL (se firmaron antes de existir el aviso).
+const attendeeCols = db.prepare('PRAGMA table_info(attendees)').all();
+if (!attendeeCols.some((c) => c.name === 'consentimiento_at')) {
+  db.exec('ALTER TABLE attendees ADD COLUMN consentimiento_at TEXT');
+  db.exec('ALTER TABLE attendees ADD COLUMN consentimiento_version TEXT');
+}
+
+// Cifrado de cédulas y firmas ya guardadas en texto plano (solo si hay clave configurada).
+// Es idempotente: los valores ya cifrados se saltan.
+avisarSiNoHayClave();
+if (cifradoActivo()) {
+  const pendientes = db
+    .prepare("SELECT id, cedula, firma_png FROM attendees WHERE cedula NOT LIKE 'enc:v1:%' OR firma_png NOT LIKE 'enc:v1:%'")
+    .all();
+  if (pendientes.length) {
+    const upd = db.prepare('UPDATE attendees SET cedula = ?, firma_png = ? WHERE id = ?');
+    db.exec('BEGIN');
+    try {
+      for (const a of pendientes) upd.run(cifrar(a.cedula), cifrar(a.firma_png), a.id);
+      db.exec('COMMIT');
+      console.log(`Cifrado de datos personales: ${pendientes.length} registro(s) de asistentes cifrados`);
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+}
 
 // Primer arranque con usuarios: si la tabla está vacía, se crea el administrador a partir
 // del usuario y el hash que antes vivían en .env, para que el acceso actual siga funcionando.

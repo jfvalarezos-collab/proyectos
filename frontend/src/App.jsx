@@ -4,6 +4,8 @@ import Dashboard from './pages/admin/Dashboard.jsx';
 import SessionCreate from './pages/admin/SessionCreate.jsx';
 import SessionDetail from './pages/admin/SessionDetail.jsx';
 import Users from './pages/admin/Users.jsx';
+import Empresas from './pages/admin/Empresas.jsx';
+import Privacidad from './pages/admin/Privacidad.jsx';
 import RequireAdmin from './pages/admin/RequireAdmin.jsx';
 import AttendeeFlow from './pages/attendee/AttendeeFlow.jsx';
 import { AuthProvider } from './lib/auth.jsx';
@@ -48,6 +50,22 @@ export default function App() {
                 element={
                   <RequireAdmin roles={['administrador']}>
                     <Users />
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="empresas"
+                element={
+                  <RequireAdmin roles={['administrador']}>
+                    <Empresas />
+                  </RequireAdmin>
+                }
+              />
+              <Route
+                path="privacidad"
+                element={
+                  <RequireAdmin roles={['administrador']}>
+                    <Privacidad />
                   </RequireAdmin>
                 }
               />

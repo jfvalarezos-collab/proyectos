@@ -3,6 +3,12 @@ import { v4 as uuid } from 'uuid';
 import db from '../db/db.js';
 import { validarCedulaEcuatoriana } from '../services/cedula.js';
 import { LIMITES, textoValido } from '../services/validation.js';
+import { cifrar } from '../services/crypto.service.js';
+
+// Cambia la versión si se modifica el texto del aviso en el frontend
+// (frontend/src/pages/attendee/AttendeeForm.jsx): así queda registrado qué aviso aceptó
+// cada persona.
+export const AVISO_PRIVACIDAD_VERSION = '2026-12-v1';
 
 const router = Router({ mergeParams: true });
 
@@ -11,15 +17,24 @@ router.get('/me', (req, res) => {
   const participantToken = req.query.participantToken;
   if (!participantToken) return res.status(400).json({ error: 'participantToken es requerido' });
 
+  // Minimización de datos: al celular solo se le confirma si ya se registró. Nunca se
+  // devuelven la cédula ni la firma (antes viajaban completas en esta respuesta).
   const attendee = db
-    .prepare('SELECT * FROM attendees WHERE session_id = ? AND participant_token = ?')
+    .prepare('SELECT nombre FROM attendees WHERE session_id = ? AND participant_token = ?')
     .get(session.id, participantToken);
-  res.json({ registered: !!attendee, attendee: attendee ?? null });
+  res.json({ registered: !!attendee, attendee: attendee ? { nombre: attendee.nombre } : null });
 });
 
 router.post('/', (req, res) => {
   const session = req.trainingSession;
-  const { participantToken, nombre, cedula, cargo, firmaPng } = req.body ?? {};
+  const { participantToken, nombre, cedula, cargo, firmaPng, consentimiento } = req.body ?? {};
+
+  // LOPDP: sin consentimiento expreso e informado no se guardan los datos personales.
+  if (consentimiento !== true) {
+    return res
+      .status(400)
+      .json({ error: 'Debes aceptar el aviso de privacidad para registrar tu asistencia' });
+  }
 
   if (!participantToken || !nombre?.trim() || !cargo?.trim() || !firmaPng) {
     return res.status(400).json({ error: 'nombre, cargo y firma son requeridos' });
@@ -66,13 +81,25 @@ router.post('/', (req, res) => {
   }
 
   const id = uuid();
+  // Cédula y firma se guardan cifradas (si DATA_ENCRYPTION_KEY está configurada).
   db.prepare(
-    `INSERT INTO attendees (id, session_id, participant_token, nombre, cedula, cargo, firma_png, aciertos_aprobados)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(id, session.id, participantToken, nombre.trim(), cedula, cargo.trim(), firmaPng, attemptAprobado.aciertos);
+    `INSERT INTO attendees (id, session_id, participant_token, nombre, cedula, cargo, firma_png, aciertos_aprobados,
+       consentimiento_at, consentimiento_version)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`
+  ).run(
+    id,
+    session.id,
+    participantToken,
+    nombre.trim(),
+    cifrar(cedula),
+    cargo.trim(),
+    cifrar(firmaPng),
+    attemptAprobado.aciertos,
+    AVISO_PRIVACIDAD_VERSION
+  );
 
-  const row = db.prepare('SELECT * FROM attendees WHERE id = ?').get(id);
-  res.status(201).json(row);
+  // Solo confirmación: no se devuelven cédula ni firma.
+  res.status(201).json({ id, nombre: nombre.trim(), registered: true });
 });
 
 export default router;

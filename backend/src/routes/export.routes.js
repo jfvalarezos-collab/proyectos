@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import db from '../db/db.js';
 import { buildAsistenciaWorkbook } from '../services/excelExport.service.js';
+import { descifrarAsistente } from '../services/crypto.service.js';
+import { registrar } from '../services/audit.service.js';
 
 const router = Router({ mergeParams: true });
 
@@ -11,7 +13,16 @@ router.get('/', async (req, res) => {
 
   const session = { ...sessionRow, material_payload: JSON.parse(sessionRow.material_payload || '{}') };
   const questions = db.prepare('SELECT * FROM questions WHERE session_id = ? ORDER BY orden').all(sessionId);
-  const attendees = db.prepare('SELECT * FROM attendees WHERE session_id = ? ORDER BY created_at').all(sessionId);
+  const attendees = db
+    .prepare('SELECT * FROM attendees WHERE session_id = ? ORDER BY created_at')
+    .all(sessionId)
+    .map(descifrarAsistente);
+
+  registrar(req, 'capacitacion.exportar_excel', {
+    entidad: 'session',
+    entidadId: sessionId,
+    detalle: `${attendees.length} asistente(s)`,
+  });
 
   const workbook = await buildAsistenciaWorkbook({ session, questions, attendees });
 

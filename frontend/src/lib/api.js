@@ -86,6 +86,17 @@ export const api = {
   deleteSession: (id) => request(`/admin/sessions/${id}`, { method: 'DELETE', auth: true }),
   getSessionQr: (id) => request(`/admin/sessions/${id}/qr`, { auth: true }),
   getSessionAttendees: (id) => request(`/admin/sessions/${id}/attendees`, { auth: true }),
+  updateAttendee: (sessionId, attendeeId, payload) =>
+    request(`/admin/sessions/${sessionId}/attendees/${attendeeId}`, { method: 'PUT', body: payload, auth: true }),
+  deleteAttendee: (sessionId, attendeeId) =>
+    request(`/admin/sessions/${sessionId}/attendees/${attendeeId}`, { method: 'DELETE', auth: true }),
+
+  listEmpresas: () => request('/admin/empresas', { auth: true }),
+  createEmpresa: (payload) => request('/admin/empresas', { method: 'POST', body: payload, auth: true }),
+  updateEmpresa: (id, payload) => request(`/admin/empresas/${id}`, { method: 'PUT', body: payload, auth: true }),
+
+  getPrivacidadEstado: () => request('/admin/privacidad/estado', { auth: true }),
+  getBitacora: () => request('/admin/privacidad/bitacora', { auth: true }),
   setQuestions: (id, preguntas) =>
     request(`/admin/sessions/${id}/questions`, { method: 'PUT', body: { preguntas }, auth: true }),
   uploadFiles: (formData) => request('/admin/uploads', { method: 'POST', body: formData, auth: true, isForm: true }),

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { v4 as uuid } from 'uuid';
 import db from '../db/db.js';
+import { registrar } from '../services/audit.service.js';
 import { ROLES } from '../middleware/requireAdmin.js';
 import {
   usuarioValido,
@@ -60,6 +61,7 @@ router.post('/', (req, res) => {
     bcrypt.hashSync(password, BCRYPT_COST),
     rol
   );
+  registrar(req, 'usuario.crear', { entidad: 'user', entidadId: id, detalle: `${usuario} (${rol})` });
   res.status(201).json(toPublic(db.prepare(`${SELECT_PUBLICO} WHERE u.id = ?`).get(id)));
 });
 
@@ -94,6 +96,11 @@ router.put('/:id', (req, res) => {
     nuevoActivo ? 1 : 0,
     existing.id
   );
+  registrar(req, 'usuario.editar', {
+    entidad: 'user',
+    entidadId: existing.id,
+    detalle: `rol=${nuevoRol} activo=${nuevoActivo ? 'sí' : 'no'}`,
+  });
   res.json(toPublic(db.prepare(`${SELECT_PUBLICO} WHERE u.id = ?`).get(existing.id)));
 });
 
@@ -106,6 +113,7 @@ router.post('/:id/password', (req, res) => {
     return res.status(400).json({ error: `La contraseña debe tener entre ${PASSWORD_MIN} y 128 caracteres` });
   }
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(password, BCRYPT_COST), existing.id);
+  registrar(req, 'usuario.restablecer_clave', { entidad: 'user', entidadId: existing.id });
   res.json({ ok: true });
 });
 

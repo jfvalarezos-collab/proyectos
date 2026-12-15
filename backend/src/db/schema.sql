@@ -75,3 +75,30 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_login_at TEXT
 );
+
+-- Empresas cliente: organizan las capacitaciones y sus registros (y, en el punto 4, su
+-- formato de reporte). contacto_privacidad es a quién dirigir solicitudes sobre datos
+-- personales (aparece en el aviso de privacidad del asistente).
+CREATE TABLE IF NOT EXISTS empresas (
+  id TEXT PRIMARY KEY,
+  nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  ruc TEXT NOT NULL DEFAULT '',
+  contacto_privacidad TEXT NOT NULL DEFAULT '',
+  activo INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Bitácora de acciones sensibles (exportaciones, respaldos, cambios y eliminación de datos
+-- personales, gestión de usuarios). Solo se agregan filas; nunca se editan.
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT,
+  usuario TEXT NOT NULL DEFAULT '',
+  accion TEXT NOT NULL,
+  entidad TEXT NOT NULL DEFAULT '',
+  entidad_id TEXT NOT NULL DEFAULT '',
+  detalle TEXT NOT NULL DEFAULT '',
+  ip TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at);
