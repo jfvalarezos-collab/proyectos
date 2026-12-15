@@ -1,12 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Briefcase } from 'lucide-react';
 import { api } from '../lib/api.js';
 
 // Selector de la empresa cliente de una capacitación. Muestra las empresas activas y, si la
 // capacitación ya tenía una que luego se desactivó, también esa (para no perderla al guardar).
-export default function EmpresaSelect({ id = 'empresa', value, onChange }) {
+// onEmpresa (opcional) recibe la empresa elegida completa (con su formato) o null.
+export default function EmpresaSelect({ id = 'empresa', value, onChange, onEmpresa }) {
   const [empresas, setEmpresas] = useState(null);
   const [error, setError] = useState(false);
+  const onEmpresaRef = useRef(onEmpresa);
+  onEmpresaRef.current = onEmpresa;
+
+  useEffect(() => {
+    if (empresas) onEmpresaRef.current?.(empresas.find((e) => e.id === value) ?? null);
+  }, [empresas, value]);
 
   useEffect(() => {
     api

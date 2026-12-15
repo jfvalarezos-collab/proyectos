@@ -48,6 +48,30 @@ if (!attendeeCols.some((c) => c.name === 'consentimiento_at')) {
   db.exec('ALTER TABLE attendees ADD COLUMN consentimiento_version TEXT');
 }
 
+// Migración aditiva (punto 4): formato propio de cada empresa para el registro de asistencia.
+// Vacíos = se usa el formato genérico de siempre.
+const empresaCols = db.prepare('PRAGMA table_info(empresas)').all();
+const nuevasEmpresa = [
+  ['logo_url', "TEXT NOT NULL DEFAULT ''"],
+  ['formato_codigo', "TEXT NOT NULL DEFAULT ''"],
+  ['formato_version', "TEXT NOT NULL DEFAULT ''"],
+  ['formato_fecha', "TEXT NOT NULL DEFAULT ''"],
+  ['formato_titulo', "TEXT NOT NULL DEFAULT ''"],
+  ['formato_sistema', "TEXT NOT NULL DEFAULT ''"],
+  ['campos_extra', "TEXT NOT NULL DEFAULT '[]'"],
+];
+for (const [col, def] of nuevasEmpresa) {
+  if (!empresaCols.some((c) => c.name === col)) db.exec(`ALTER TABLE empresas ADD COLUMN ${col} ${def}`);
+}
+// Cada capacitación guarda una copia del formato con que se creó (los registros antiguos
+// conservan su versión) y los valores de los campos adicionales que se llenan por capacitación.
+if (!sessionCols.some((c) => c.name === 'formato_snapshot')) {
+  db.exec('ALTER TABLE sessions ADD COLUMN formato_snapshot TEXT');
+}
+if (!sessionCols.some((c) => c.name === 'campos_extra_valores')) {
+  db.exec("ALTER TABLE sessions ADD COLUMN campos_extra_valores TEXT NOT NULL DEFAULT '{}'");
+}
+
 // Cifrado de cédulas y firmas ya guardadas en texto plano (solo si hay clave configurada).
 // Es idempotente: los valores ya cifrados se saltan.
 avisarSiNoHayClave();

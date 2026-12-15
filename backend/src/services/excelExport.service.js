@@ -1,4 +1,59 @@
 import ExcelJS from 'exceljs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { uploadsDir } from '../config/storage.js';
+import { formatoDeSesion, medidasImagen } from './formatoEmpresa.service.js';
+
+// Medidas aproximadas de la cuadrícula en píxeles (columnas de ancho 4, filas de 15 pt).
+const PX_COLUMNA = 33;
+const PX_FILA = 20;
+
+// Coloca el logo dentro del recuadro A1:I4 conservando su proporción y centrado.
+function ponerLogo(workbook, ws, logoUrl) {
+  const ruta = path.join(uploadsDir, path.basename(logoUrl || ''));
+  if (!logoUrl || !fs.existsSync(ruta)) return false;
+  const m = medidasImagen(ruta);
+  if (!m) return false;
+  const caja = { ancho: 9 * PX_COLUMNA - 12, alto: 4 * PX_FILA - 10 };
+  const escala = Math.min(caja.ancho / m.ancho, caja.alto / m.alto);
+  const ancho = Math.round(m.ancho * escala);
+  const alto = Math.round(m.alto * escala);
+  const x = (9 * PX_COLUMNA - ancho) / 2;
+  const y = (4 * PX_FILA - alto) / 2;
+  const id = workbook.addImage({ buffer: fs.readFileSync(ruta), extension: m.extension });
+  ws.addImage(id, { tl: { col: x / PX_COLUMNA, row: y / PX_FILA }, ext: { width: ancho, height: alto } });
+  return true;
+}
+
+// Bloque de campos adicionales: dos por fila (etiqueta + valor). Devuelve la siguiente fila libre.
+function bloqueCampos(ws, fila, titulo, pares) {
+  if (!pares.length) return fila;
+  ws.mergeCells(`A${fila}:AA${fila}`);
+  ws.getCell(`A${fila}`).value = titulo;
+  styleTitle(ws.getCell(`A${fila}`), { size: 9 });
+  borderAll(ws, `A${fila}`);
+  fila += 1;
+  const posiciones = [['A', 'F', 'G', 'N'], ['O', 'S', 'T', 'AA']];
+  for (let i = 0; i < pares.length; i += 2) {
+    ws.getRow(fila).height = 20;
+    posiciones.forEach(([eIni, eFin, vIni, vFin], k) => {
+      const par = pares[i + k];
+      ws.mergeCells(`${eIni}${fila}:${eFin}${fila}`);
+      ws.mergeCells(`${vIni}${fila}:${vFin}${fila}`);
+      if (par) {
+        ws.getCell(`${eIni}${fila}`).value = par[0];
+        ws.getCell(`${eIni}${fila}`).font = { size: 8, bold: true };
+        ws.getCell(`${vIni}${fila}`).value = par[1];
+      }
+      [eIni, vIni].forEach((c) => {
+        ws.getCell(`${c}${fila}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        borderAll(ws, `${c}${fila}`);
+      });
+    });
+    fila += 1;
+  }
+  return fila;
+}
 
 const ACTIVIDAD_LABELS = {
   induccion_reinduccion: 'Inducción/Reinducción',
@@ -46,16 +101,21 @@ export async function buildAsistenciaWorkbook({ session, questions, attendees })
 
   ws.columns = Array.from({ length: 27 }, () => ({ width: 4 }));
 
+  // Formato de la empresa (copia guardada en la capacitación) o el genérico de siempre.
+  const formato = formatoDeSesion(session);
+
   ws.mergeCells('A1:I4');
   styleTitle(ws.getCell('A1'), { size: 9, bold: false });
-  ws.getCell('A1').value = 'LOGO EMPRESA';
+  if (!ponerLogo(workbook, ws, formato.logoUrl)) {
+    ws.getCell('A1').value = formato.personalizado ? formato.empresa || '' : 'LOGO EMPRESA';
+  }
 
   ws.mergeCells('J1:AA1');
-  ws.getCell('J1').value = 'Sistema de Gestión de la Seguridad Y Salud en el Trabajo';
+  ws.getCell('J1').value = formato.sistema;
   styleTitle(ws.getCell('J1'));
 
   ws.mergeCells('J2:AA3');
-  ws.getCell('J2').value = `NIVEL 7:   FORMATOS:   ${session.formato_codigo || 'FT-SST-02'}`;
+  ws.getCell('J2').value = formato.personalizado ? `Código:   ${formato.codigo}` : `NIVEL 7:   FORMATOS:   ${formato.codigo}`;
   styleTitle(ws.getCell('J2'));
 
   ws.mergeCells('J4:AA4');
@@ -63,18 +123,19 @@ export async function buildAsistenciaWorkbook({ session, questions, attendees })
   styleTitle(ws.getCell('J4'));
 
   ws.mergeCells('A5:S7');
-  ws.getCell('A5').value = 'FORMATO DE REGISTRO DE ASISTENCIA A CAPACITACION Y ENTRENAMIENTO';
+  ws.getCell('A5').value = formato.titulo;
   styleTitle(ws.getCell('A5'), { size: 12 });
 
   ws.mergeCells('T5:V5');
   ws.getCell('T5').value = 'Fecha:';
   ws.mergeCells('W5:AA5');
-  ws.getCell('W5').value = session.fecha || '';
+  // Con formato de empresa, la fecha del encabezado es la del formato; la de la charla va en DD/MM/AA.
+  ws.getCell('W5').value = (formato.personalizado && formato.fecha) || session.fecha || '';
 
   ws.mergeCells('T6:V6');
   ws.getCell('T6').value = 'Versión:';
   ws.mergeCells('W6:AA6');
-  ws.getCell('W6').value = '001';
+  ws.getCell('W6').value = formato.version;
 
   ws.mergeCells('T7:AA7');
   ws.getCell('T7').value = 'Pagina 1 de 1';
@@ -120,7 +181,20 @@ export async function buildAsistenciaWorkbook({ session, questions, attendees })
   ws.getCell('K12').value = session.temas_tratados || '';
   ws.getCell('K12').alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
 
+  // Campos adicionales que se llenan en cada capacitación (entre los datos y la tabla).
+  let valores = session.campos_extra_valores ?? {};
+  if (typeof valores === 'string') {
+    try {
+      valores = JSON.parse(valores);
+    } catch {
+      valores = {};
+    }
+  }
+  const camposCapacitacion = formato.campos.filter((c) => c.tipo === 'capacitacion').map((c) => [c.etiqueta, valores[c.id] ?? '']);
+  const camposFijos = formato.campos.filter((c) => c.tipo === 'fijo').map((c) => [c.etiqueta, c.valor]);
+
   let row = 20;
+  if (camposCapacitacion.length) row = bloqueCampos(ws, 20, 'INFORMACIÓN ADICIONAL', camposCapacitacion) + 1;
   ws.mergeCells(`A${row}:A${row}`);
   ws.getCell(`A${row}`).value = 'No';
   ws.mergeCells(`B${row}:L${row}`);
@@ -199,6 +273,9 @@ export async function buildAsistenciaWorkbook({ session, questions, attendees })
   ws.mergeCells(`O${row}:AA${row}`);
   ws.getCell(`O${row}`).value = 'Firma y Cédula de Identidad';
   ['A', 'O'].forEach((c) => borderAll(ws, `${c}${row}`));
+
+  // Campos fijos de la empresa (p. ej. Elaborado/Aprobado por) al pie del registro.
+  if (camposFijos.length) bloqueCampos(ws, row + 2, 'CONTROL DEL DOCUMENTO', camposFijos);
 
   return workbook;
 }

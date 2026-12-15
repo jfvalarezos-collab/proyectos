@@ -129,6 +129,7 @@ export const api = {
 
   listEmpresas: () => request('/admin/empresas', { auth: true }),
   createEmpresa: (payload) => request('/admin/empresas', { method: 'POST', body: payload, auth: true }),
+  subirLogoEmpresa: (id, formData) => request(`/admin/empresas/${id}/logo`, { method: 'POST', body: formData, auth: true, isForm: true }),
   updateEmpresa: (id, payload) => request(`/admin/empresas/${id}`, { method: 'PUT', body: payload, auth: true }),
 
   getPrivacidadEstado: () => request('/admin/privacidad/estado', { auth: true }),

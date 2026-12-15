@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EmpresaSelect from '../../components/EmpresaSelect.jsx';
+import CamposFormato from '../../components/CamposFormato.jsx';
+import { codigoDeEmpresa, campoObligatorioVacio } from '../../lib/formato.js';
 import { ClipboardList, BookOpen, ListChecks, Rocket, MapPin, Building2, CalendarDays, Hash, UserRound } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { ACTIVIDADES } from '../../lib/actividades.js';
@@ -62,6 +64,9 @@ export default function SessionCreate() {
   const [preguntas, setPreguntas] = useState(emptyQuestions(5));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [empresaSel, setEmpresaSel] = useState(null);
+  const [camposExtra, setCamposExtra] = useState({});
+  const codigoEmpresa = codigoDeEmpresa(empresaSel);
 
   function set(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -86,6 +91,11 @@ export default function SessionCreate() {
       setError('Ciudad, lugar y fecha son requeridos');
       return;
     }
+    const faltante = campoObligatorioVacio(empresaSel?.campos_extra, camposExtra);
+    if (faltante) {
+      setError(`Completa el campo «${faltante.etiqueta}» que pide ${empresaSel.nombre}`);
+      return;
+    }
     if (!preguntasValidas()) {
       setError(`Completa el texto y las 4 opciones de las ${numPreguntas} preguntas`);
       return;
@@ -99,7 +109,7 @@ export default function SessionCreate() {
 
     setSaving(true);
     try {
-      const session = await api.createSession({ ...form, materialTipo, materialPayload, numPreguntas });
+      const session = await api.createSession({ ...form, materialTipo, materialPayload, numPreguntas, camposExtra });
       await api.setQuestions(session.id, preguntas);
       navigate(`/admin/sessions/${session.id}`);
     } catch (err) {
@@ -117,8 +127,15 @@ export default function SessionCreate() {
           <SectionTitle icon={ClipboardList} step={1} title="Datos generales" subtitle="Información del registro de asistencia" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="label">Código de formato</label>
-              <IconInput icon={Hash} value={form.formatoCodigo} onChange={(e) => set('formatoCodigo', e.target.value)} />
+              <label htmlFor="codigo-formato" className="label">Código de formato</label>
+              {codigoEmpresa ? (
+                <>
+                  <IconInput id="codigo-formato" icon={Hash} value={codigoEmpresa} readOnly aria-describedby="codigo-formato-ayuda" className="input pl-10 bg-slate-50 text-slate-600" />
+                  <p id="codigo-formato-ayuda" className="hint mt-1">Lo define el formato de {empresaSel.nombre}.</p>
+                </>
+              ) : (
+                <IconInput id="codigo-formato" icon={Hash} value={form.formatoCodigo} onChange={(e) => set('formatoCodigo', e.target.value)} />
+              )}
             </div>
             <div>
               <label className="label">Fecha (DD/MM/AAAA)</label>
@@ -163,8 +180,20 @@ export default function SessionCreate() {
           </div>
 
           <div className="mt-5">
-            <EmpresaSelect value={form.empresaId} onChange={(v) => set('empresaId', v)} />
+            <EmpresaSelect
+              value={form.empresaId}
+              onChange={(v) => {
+                set('empresaId', v);
+                setCamposExtra({});
+              }}
+              onEmpresa={setEmpresaSel}
+            />
           </div>
+          {empresaSel?.campos_extra?.length > 0 && (
+            <div className="mt-5">
+              <CamposFormato campos={empresaSel.campos_extra} valores={camposExtra} onChange={setCamposExtra} empresa={empresaSel.nombre} />
+            </div>
+          )}
         </section>
 
         {/* Paso 2 */}

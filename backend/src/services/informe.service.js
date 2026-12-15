@@ -2,6 +2,7 @@
 // conclusiones automáticas. Solo lectura; no expone cédulas ni firmas (minimización, LOPDP).
 import db from '../db/db.js';
 import { descifrarAsistente } from './crypto.service.js';
+import { formatoDeSesion } from './formatoEmpresa.service.js';
 
 const MAX_INTENTOS = 3;
 const minimoCorrectas = (n) => (n === 10 ? 7 : 3);
@@ -130,7 +131,9 @@ export function calcularInforme(sessionId) {
       lugar: session.lugar,
       facilitador: session.facilitador_nombre,
       empresa: session.empresa_nombre ?? null,
-      formatoCodigo: session.formato_codigo,
+      formatoCodigo: formatoDeSesion(session).codigo,
+      formatoVersion: formatoDeSesion(session).personalizado ? formatoDeSesion(session).version : null,
+      logoUrl: formatoDeSesion(session).personalizado ? formatoDeSesion(session).logoUrl || null : null,
     },
     participacion,
     notas,

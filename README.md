@@ -190,6 +190,15 @@ Si se cambian las preguntas después de que alguien rindió, los intentos con ot
 preguntas se excluyen del análisis por pregunta y el informe lo advierte. Si se cambia el texto de
 una pregunta sin cambiar la cantidad, las cifras mezclan ambas versiones.
 
+## Formato del registro por empresa
+
+En **Empresas → Formato del registro** (solo administrador) se configura el logo (PNG/JPG, 2 MB), el
+código, la versión, la fecha del formato, el título, el sistema de gestión y hasta 8 campos adicionales:
+los que llena el facilitador en cada capacitación (salen antes de la lista de asistentes, pueden ser
+obligatorios) y los de valor fijo (salen al pie, p. ej. Aprobado por). Cada capacitación guarda una copia
+del formato al crearse: si la empresa cambia de versión, los registros anteriores conservan la suya; el
+detalle ofrece "Usar el formato vigente". Sin empresa o sin formato, el Excel es el genérico de siempre.
+
 ## Flujo de uso
 
 1. En `/admin`, inicia sesión con el usuario/clave que configuraste en `.env`.

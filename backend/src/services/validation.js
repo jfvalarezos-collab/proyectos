@@ -29,6 +29,11 @@ export function textoValido(valor, max) {
   return typeof valor === 'string' && valor.trim().length > 0 && valor.length <= max;
 }
 
+// Para textos opcionales: acepta vacío, solo controla tipo y largo.
+export function largoValido(valor, max) {
+  return typeof valor === 'string' && valor.length <= max;
+}
+
 export function participantTokenValido(token) {
   return typeof token === 'string' && /^[\w-]{8,100}$/.test(token);
 }

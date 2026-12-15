@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, Plus, Search, Pencil, Power } from 'lucide-react';
+import { Building2, Plus, Search, Pencil, Power, FileCog, CheckCircle2 } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import { Alert, Modal, Spinner } from '../../components/ui.jsx';
+import FormatoEmpresa from '../../components/FormatoEmpresa.jsx';
+import { tieneFormato } from '../../lib/formato.js';
 
 const VACIA = { nombre: '', ruc: '', contactoPrivacidad: '' };
 
@@ -76,6 +78,7 @@ export default function Empresas() {
   const [busqueda, setBusqueda] = useState('');
   const [modal, setModal] = useState(null); // null | 'crear' | empresa
   const [cambiando, setCambiando] = useState(null);
+  const [formato, setFormato] = useState(null); // empresa cuyo formato se edita
 
   async function cargar() {
     try {
@@ -161,6 +164,7 @@ export default function Empresas() {
                   <th className="px-5 py-3 font-semibold">Empresa</th>
                   <th className="px-5 py-3 font-semibold">RUC</th>
                   <th className="px-5 py-3 font-semibold">Contacto de privacidad</th>
+                  <th className="px-5 py-3 font-semibold">Formato del registro</th>
                   <th className="px-5 py-3 font-semibold">Capacitaciones</th>
                   <th className="px-5 py-3 font-semibold">Estado</th>
                   <th className="px-5 py-3"><span className="sr-only">Acciones</span></th>
@@ -172,6 +176,16 @@ export default function Empresas() {
                     <td className="px-5 py-3 font-semibold text-slate-900">{e.nombre}</td>
                     <td className="px-5 py-3 tabular-nums">{e.ruc || '—'}</td>
                     <td className="px-5 py-3">{e.contacto_privacidad || <span className="text-slate-400">Sin definir</span>}</td>
+                    <td className="px-5 py-3">
+                      {tieneFormato(e) ? (
+                        <span className="inline-flex items-center gap-1.5 text-slate-800">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
+                          {e.formato_codigo || 'Propio'}{e.formato_version ? ` v${e.formato_version}` : ''}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">Genérico</span>
+                      )}
+                    </td>
                     <td className="px-5 py-3 tabular-nums">{e.total_capacitaciones}</td>
                     <td className="px-5 py-3">
                       <span className={`badge ${e.activo ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
@@ -189,6 +203,14 @@ export default function Empresas() {
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
+                          onClick={() => setFormato(e)}
+                          className="btn-ghost p-2"
+                          title="Formato del registro"
+                          aria-label={`Formato del registro de ${e.nombre}`}
+                        >
+                          <FileCog className="h-4 w-4" />
+                        </button>
+                        <button
                           onClick={() => alternarActivo(e)}
                           disabled={cambiando === e.id}
                           className="btn-ghost p-2"
@@ -203,7 +225,7 @@ export default function Empresas() {
                 ))}
                 {filtradas.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-slate-500">Ninguna empresa coincide con la búsqueda.</td>
+                    <td colSpan={7} className="px-5 py-8 text-center text-slate-500">Ninguna empresa coincide con la búsqueda.</td>
                   </tr>
                 )}
               </tbody>
@@ -227,6 +249,24 @@ export default function Empresas() {
             }
             onGuardar={guardar}
             onCancelar={() => setModal(null)}
+          />
+        )}
+      </Modal>
+      <Modal
+        open={formato !== null}
+        onClose={() => setFormato(null)}
+        ancho="max-w-3xl"
+        title={`Formato del registro: ${formato?.nombre ?? ''}`}
+      >
+        {formato !== null && (
+          <FormatoEmpresa
+            key={formato.id}
+            empresa={formato}
+            onGuardado={async () => {
+              setFormato(null);
+              await cargar();
+            }}
+            onCancelar={() => setFormato(null)}
           />
         )}
       </Modal>

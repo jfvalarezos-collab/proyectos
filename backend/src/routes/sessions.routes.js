@@ -12,12 +12,46 @@ import { registrar } from '../services/audit.service.js';
 import rateLimit from 'express-rate-limit';
 import { calcularInforme, redactarConclusionesIA } from '../services/informe.service.js';
 import { pedirJson, iaDisponible } from '../services/preguntasIA.service.js';
+import { copiaFormato, formatoDeSesion, validarValoresCampos } from '../services/formatoEmpresa.service.js';
 
 const router = Router();
 
 function rowToSession(row) {
   if (!row) return null;
-  return { ...row, material_payload: JSON.parse(row.material_payload || '{}'), published: !!row.published };
+  const { formato_snapshot, campos_extra_valores, ...resto } = row;
+  let valores = {};
+  try {
+    valores = JSON.parse(campos_extra_valores || '{}');
+  } catch {}
+  return {
+    ...resto,
+    material_payload: JSON.parse(row.material_payload || '{}'),
+    published: !!row.published,
+    formato: formatoDeSesion(row),
+    campos_extra_valores: valores,
+  };
+}
+
+// Formato del registro (punto 4). Al crear la capacitación, al cambiarle la empresa o al pedir
+// actualizarFormato se guarda una COPIA del formato vigente de la empresa; si no, se conserva la
+// que ya tenía (los registros antiguos mantienen su versión). Devuelve { error } o las columnas.
+function resolverFormato(b, existing = null) {
+  const empresaFinal = b.empresaId === undefined ? existing?.empresa_id ?? null : b.empresaId || null;
+  let snapshot = existing?.formato_snapshot ?? null;
+  const renovar = !existing || empresaFinal !== (existing.empresa_id ?? null) || b.actualizarFormato === true;
+  if (renovar) {
+    const e = empresaFinal ? db.prepare('SELECT * FROM empresas WHERE id = ?').get(empresaFinal) : null;
+    const copia = copiaFormato(e);
+    snapshot = copia ? JSON.stringify(copia) : null;
+  }
+  const formato = snapshot ? JSON.parse(snapshot) : null;
+  let previos = {};
+  try {
+    previos = JSON.parse(existing?.campos_extra_valores || '{}');
+  } catch {}
+  const v = validarValoresCampos(formato, b.camposExtra !== undefined ? b.camposExtra : previos);
+  if (v.error) return { error: v.error };
+  return { snapshot, valores: JSON.stringify(v.valores), codigo: formato?.codigo ?? null, renovado: renovar && !!existing };
 }
 
 // --- Permisos por rol (este router va detrás de requireAuth en app.js) ---
@@ -75,18 +109,23 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'numPreguntas debe ser 5 o 10' });
   }
 
+  const fmt = resolverFormato(b);
+  if (fmt.error) return res.status(400).json({ error: fmt.error });
+
   const id = uuid();
   const qrToken = uuid();
 
   db.prepare(
     `INSERT INTO sessions
       (id, formato_codigo, ciudad, lugar, fecha, actividad_tipo, actividad_otra_detalle,
-       temas_tratados, material_tipo, material_payload, facilitador_nombre, qr_token, num_preguntas, created_by, empresa_id)
+       temas_tratados, material_tipo, material_payload, facilitador_nombre, qr_token, num_preguntas, created_by, empresa_id,
+       formato_snapshot, campos_extra_valores)
      VALUES (@id, @formato_codigo, @ciudad, @lugar, @fecha, @actividad_tipo, @actividad_otra_detalle,
-       @temas_tratados, @material_tipo, @material_payload, @facilitador_nombre, @qr_token, @num_preguntas, @created_by, @empresa_id)`
+       @temas_tratados, @material_tipo, @material_payload, @facilitador_nombre, @qr_token, @num_preguntas, @created_by, @empresa_id,
+       @formato_snapshot, @campos_extra_valores)`
   ).run({
     id,
-    formato_codigo: b.formatoCodigo || 'FT-SST-02',
+    formato_codigo: fmt.codigo || b.formatoCodigo || 'FT-SST-02',
     ciudad: b.ciudad,
     lugar: b.lugar,
     fecha: b.fecha,
@@ -100,6 +139,8 @@ router.post('/', (req, res) => {
     num_preguntas: numPreguntas,
     created_by: req.user.id,
     empresa_id: b.empresaId || null,
+    formato_snapshot: fmt.snapshot,
+    campos_extra_valores: fmt.valores,
   });
 
   // Preguntas vacías por defecto (5 o 10 según la modalidad elegida), listas para editar
@@ -133,7 +174,15 @@ router.get('/:id', (req, res) => {
     .prepare('SELECT * FROM questions WHERE session_id = ? ORDER BY orden')
     .all(req.params.id)
     .map((q) => ({ ...q, opciones: JSON.parse(q.opciones) }));
-  res.json({ ...rowToSession(row), questions });
+  // ¿La empresa publicó un formato distinto al que copió esta capacitación? (para ofrecer actualizarlo)
+  let formatoNuevoDisponible = false;
+  if (row.empresa_id) {
+    const vigente = copiaFormato(db.prepare('SELECT * FROM empresas WHERE id = ?').get(row.empresa_id));
+    const actual = row.formato_snapshot ? JSON.parse(row.formato_snapshot) : null;
+    const clave = (f) => (f ? JSON.stringify([f.codigo, f.version, f.fecha, f.titulo, f.sistema, f.logoUrl, f.campos]) : null);
+    formatoNuevoDisponible = clave(vigente) !== clave(actual);
+  }
+  res.json({ ...rowToSession(row), questions, formatoNuevoDisponible });
 });
 
 router.put('/:id', (req, res) => {
@@ -145,6 +194,8 @@ router.put('/:id', (req, res) => {
     validarMaterial(b.materialTipo ?? existing.material_tipo, b.materialPayload) ||
     validarEmpresa(b.empresaId);
   if (invalido) return res.status(400).json({ error: invalido });
+  const fmt = resolverFormato(b, existing);
+  if (fmt.error) return res.status(400).json({ error: fmt.error });
 
   db.prepare(
     `UPDATE sessions SET
@@ -152,11 +203,12 @@ router.put('/:id', (req, res) => {
       actividad_tipo = @actividad_tipo, actividad_otra_detalle = @actividad_otra_detalle,
       temas_tratados = @temas_tratados, material_tipo = @material_tipo,
       material_payload = @material_payload, facilitador_nombre = @facilitador_nombre,
-      published = @published, empresa_id = @empresa_id
+      published = @published, empresa_id = @empresa_id,
+      formato_snapshot = @formato_snapshot, campos_extra_valores = @campos_extra_valores
      WHERE id = @id`
   ).run({
     id: req.params.id,
-    formato_codigo: b.formatoCodigo ?? existing.formato_codigo,
+    formato_codigo: fmt.codigo || (b.formatoCodigo ?? existing.formato_codigo),
     ciudad: b.ciudad ?? existing.ciudad,
     lugar: b.lugar ?? existing.lugar,
     fecha: b.fecha ?? existing.fecha,
@@ -168,7 +220,16 @@ router.put('/:id', (req, res) => {
     facilitador_nombre: b.facilitadorNombre ?? existing.facilitador_nombre,
     published: b.published !== undefined ? (b.published ? 1 : 0) : existing.published,
     empresa_id: b.empresaId === undefined ? existing.empresa_id : b.empresaId || null,
+    formato_snapshot: fmt.snapshot,
+    campos_extra_valores: fmt.valores,
   });
+  if (fmt.renovado) {
+    registrar(req, 'capacitacion.formato', {
+      entidad: 'session',
+      entidadId: req.params.id,
+      detalle: `${existing.fecha} ${existing.temas_tratados.slice(0, 60)}: formato ${fmt.snapshot ? JSON.parse(fmt.snapshot).codigo + ' v' + JSON.parse(fmt.snapshot).version : 'genérico'}`,
+    });
+  }
 
   const row = db.prepare('SELECT * FROM sessions WHERE id = ?').get(req.params.id);
   res.json(rowToSession(row));

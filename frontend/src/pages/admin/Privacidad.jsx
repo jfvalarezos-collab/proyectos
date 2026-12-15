@@ -17,6 +17,7 @@ const ACCIONES = {
   'empresa.editar': 'Editó una empresa',
   'ia.generar_preguntas': 'Generó preguntas con IA',
   'ia.redactar_informe': 'Redactó un informe con IA',
+  'capacitacion.formato': 'Cambió el formato del registro',
 };
 
 function fecha(sqliteUtc) {

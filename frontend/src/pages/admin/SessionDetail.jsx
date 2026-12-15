@@ -30,6 +30,8 @@ import MaterialEditor, { materialTieneContenido } from '../../components/Materia
 import QuestionEditor from '../../components/QuestionEditor.jsx';
 import GenerarPreguntasIA from '../../components/GenerarPreguntasIA.jsx';
 import EmpresaSelect from '../../components/EmpresaSelect.jsx';
+import CamposFormato from '../../components/CamposFormato.jsx';
+import { campoObligatorioVacio } from '../../lib/formato.js';
 import AsistenteModal from '../../components/AsistenteModal.jsx';
 import { SectionTitle, Alert, Spinner, Avatar, StatCard, IconInput } from '../../components/ui.jsx';
 
@@ -52,6 +54,9 @@ export default function SessionDetail() {
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [asistenteSel, setAsistenteSel] = useState(null);
+  const [empresaOriginal, setEmpresaOriginal] = useState(null);
+  const [empresaSel, setEmpresaSel] = useState(null);
+  const [actualizarFormato, setActualizarFormato] = useState(false);
   const { can } = useAuth();
   // Rol de consulta: ve todo, pero no puede modificar (el backend también lo bloquea).
   const soloLectura = !can.editarCapacitaciones;
@@ -60,6 +65,8 @@ export default function SessionDetail() {
     try {
       const s = await api.getSession(id);
       setSession(s);
+      setEmpresaOriginal(s.empresa_id ?? null);
+      setActualizarFormato(false);
       setPreguntas(
         s.questions.map((q) => ({ texto: q.texto, opciones: q.opciones, respuestaCorrecta: q.respuesta_correcta }))
       );
@@ -106,9 +113,17 @@ export default function SessionDetail() {
       setSaving(false);
       return;
     }
+    const faltante = campoObligatorioVacio(camposVigentes, session.campos_extra_valores);
+    if (faltante) {
+      setError(`Completa el campo «${faltante.etiqueta}» que pide la empresa`);
+      setSaving(false);
+      return;
+    }
     try {
       await api.updateSession(id, {
         formatoCodigo: session.formato_codigo,
+        camposExtra: session.campos_extra_valores ?? {},
+        actualizarFormato,
         ciudad: session.ciudad,
         lugar: session.lugar,
         fecha: session.fecha,
@@ -195,6 +210,10 @@ export default function SessionDetail() {
     );
   }
 
+  // Campos que se muestran: los de la copia guardada, o los vigentes de la empresa si se cambió de
+  // empresa o se pidió usar su formato actual (se aplican al guardar).
+  const usaVigente = (session.empresa_id ?? null) !== empresaOriginal || actualizarFormato;
+  const camposVigentes = usaVigente ? empresaSel?.campos_extra ?? [] : session.formato?.campos ?? [];
   const act = getActividad(session.actividad_tipo);
   const ActIcon = act.icon;
 
@@ -235,9 +254,9 @@ export default function SessionDetail() {
         />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Edición (deshabilitada completa con fieldset en modo solo lectura) */}
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           {soloLectura && (
             <Alert tone="info">Estás en modo consulta: puedes revisar la capacitación y exportar el Excel, pero no modificarla.</Alert>
           )}
@@ -281,8 +300,42 @@ export default function SessionDetail() {
               </div>
             </div>
             <div className="mt-4">
-              <EmpresaSelect id="empresa-detalle" value={session.empresa_id} onChange={(v) => setField('empresa_id', v)} />
+              <EmpresaSelect id="empresa-detalle" value={session.empresa_id} onChange={(v) => setField('empresa_id', v)} onEmpresa={setEmpresaSel} />
             </div>
+            <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700">
+              {usaVigente ? (
+                <p>
+                  {empresaSel ? <>Al guardar, el registro usará el formato vigente de <strong>{empresaSel.nombre}</strong>{empresaSel.nombre.endsWith('.') ? '' : '.'}</> : 'Al guardar, el registro usará el formato genérico.'}
+                </p>
+              ) : session.formato?.personalizado ? (
+                <p>
+                  Registro con el formato <strong>{session.formato.codigo}</strong>, versión <strong>{session.formato.version}</strong>
+                  {session.formato.empresa ? <> de {session.formato.empresa}</> : null}
+                  {String(session.formato.empresa ?? '').endsWith('.') ? '' : '.'}
+                </p>
+              ) : (
+                <p>Registro con el formato genérico (código {session.formato_codigo}).</p>
+              )}
+              {session.formatoNuevoDisponible && !usaVigente && !soloLectura && (
+                <p className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="text-amber-800">La empresa tiene un formato más reciente.</span>
+                  <button type="button" className="font-semibold text-brand-700 underline hover:text-brand-800" onClick={() => setActualizarFormato(true)}>
+                    Usar el formato vigente
+                  </button>
+                </p>
+              )}
+            </div>
+            {camposVigentes.length > 0 && (
+              <div className="mt-4">
+                <CamposFormato
+                  idPrefijo="campo-detalle"
+                  campos={camposVigentes}
+                  valores={session.campos_extra_valores ?? {}}
+                  onChange={(v) => setField('campos_extra_valores', v)}
+                  empresa={usaVigente ? empresaSel?.nombre : session.formato?.empresa}
+                />
+              </div>
+            )}
             <div className="mt-4">
               <label className="label">Temas tratados</label>
               <textarea
@@ -344,7 +397,7 @@ export default function SessionDetail() {
         </div>
 
         {/* Lateral */}
-        <aside className="space-y-6">
+        <aside className="min-w-0 space-y-6">
           <div className="card overflow-hidden">
             <div className="bg-brand-900 px-5 py-4 text-white">
               <p className="flex items-center gap-2 font-bold">

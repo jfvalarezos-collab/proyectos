@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { validarMaterial, textoValido, LIMITES } from '../services/validation.js';
+import { validarMaterial, largoValido, LIMITES } from '../services/validation.js';
 import { generarPreguntas, iaDisponible, MODELO } from '../services/preguntasIA.service.js';
 import { registrar } from '../services/audit.service.js';
 
@@ -27,10 +27,10 @@ router.post('/preguntas', limiteGeneracion, async (req, res, next) => {
   if (![5, 10].includes(cantidad)) return res.status(400).json({ error: 'numPreguntas debe ser 5 o 10' });
   const invalido = validarMaterial(b.materialTipo, b.materialPayload ?? {});
   if (invalido) return res.status(400).json({ error: invalido });
-  if (b.temasTratados !== undefined && !textoValido(String(b.temasTratados), LIMITES.textoLargo)) {
+  if (b.temasTratados !== undefined && !largoValido(String(b.temasTratados), LIMITES.textoLargo)) {
     return res.status(400).json({ error: 'Los temas tratados son demasiado largos' });
   }
-  if (b.notas !== undefined && !textoValido(String(b.notas), 20_000)) {
+  if (b.notas !== undefined && !largoValido(String(b.notas), 20_000)) {
     return res.status(400).json({ error: 'Las notas no pueden superar 20.000 caracteres' });
   }
 

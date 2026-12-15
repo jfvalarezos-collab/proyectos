@@ -3,7 +3,7 @@ import { ShieldCheck, X } from 'lucide-react';
 
 // Diálogo modal accesible: role="dialog", título enlazado, cierra con Escape o clic fuera,
 // lleva el foco al primer campo al abrir y lo devuelve al elemento anterior al cerrar.
-export function Modal({ open, title, description, onClose, children, footer }) {
+export function Modal({ open, title, description, onClose, children, footer, ancho = 'max-w-md' }) {
   const titleId = useId();
   const panelRef = useRef(null);
   // onClose suele ser una función nueva en cada render; guardarla en una ref evita que el
@@ -50,7 +50,7 @@ export function Modal({ open, title, description, onClose, children, footer }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="card relative w-full max-w-md p-6 animate-fade-up"
+        className={`card relative max-h-[calc(100vh-2rem)] w-full overflow-y-auto p-6 animate-fade-up ${ancho}`}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>

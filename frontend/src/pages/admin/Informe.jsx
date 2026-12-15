@@ -291,12 +291,16 @@ export default function Informe() {
         {/* Encabezado del documento */}
         <header className="card p-5 sm:p-6 break-inside-avoid print:rounded-none print:border-0 print:border-b-2 print:border-brand-900 print:p-0 print:pb-3 print:shadow-none">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div className="flex items-center gap-4">
+              {c.logoUrl && <img src={c.logoUrl} alt={c.empresa ? `Logo de ${c.empresa}` : 'Logo de la empresa'} className="max-h-14 max-w-[9rem] object-contain" />}
+              <div>
               <p className="text-sm font-semibold text-brand-700">Informe de resultados de capacitación SST</p>
               <h1 className="mt-0.5 text-xl font-extrabold text-slate-900 sm:text-2xl">{c.temas || 'Capacitación'}</h1>
+              </div>
             </div>
             <p className="text-right text-xs text-slate-500">
               {c.formatoCodigo && <span className="block font-semibold text-slate-700">{c.formatoCodigo}</span>}
+              {c.formatoVersion && <span className="block">Versión {c.formatoVersion}</span>}
               Generado: {fechaHora(inf.generadoEn)}
             </p>
           </div>
