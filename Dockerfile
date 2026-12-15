@@ -21,11 +21,15 @@ WORKDIR /app
 
 # libreoffice (metapaquete: incluye Impress/Writer/Calc, necesarios para --convert-to pdf)
 # + fuentes básicas, para que el texto de las presentaciones convertidas no se vea roto.
+# poppler-utils (pdftoppm): convierte cada página del PDF en una imagen para verla en celular.
+# ffmpeg: comprime los videos subidos a MP4 720p compatible con cualquier celular.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       libreoffice \
       fonts-dejavu \
-      fonts-liberation && \
+      fonts-liberation \
+      poppler-utils \
+      ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 
 COPY backend/package*.json ./backend/

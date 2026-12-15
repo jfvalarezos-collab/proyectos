@@ -42,6 +42,40 @@ async function request(path, { method = 'GET', body, auth = false, isForm = fals
   return data;
 }
 
+// Subida con barra de progreso real (fetch no informa el avance del envío; XMLHttpRequest sí).
+// Útil para videos de cientos de MB.
+function uploadWithProgress(path, formData, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE}${path}`);
+    const token = getToken();
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onerror = () => reject(new Error('Se perdió la conexión mientras se subía el archivo. Intenta de nuevo.'));
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        /* respuesta no JSON */
+      }
+      if (xhr.status === 401) {
+        clearAdminToken();
+        window.location.assign('/admin/login?expirada=1');
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+      const err = new Error(
+        data?.error || (xhr.status === 413 ? 'El archivo es demasiado grande.' : 'No se pudo subir el archivo.')
+      );
+      err.status = xhr.status;
+      reject(err);
+    };
+    xhr.send(formData);
+  });
+}
+
 async function downloadWithAuth(path) {
   const token = getToken();
   const res = await fetch(`${BASE}${path}`, {
@@ -100,6 +134,8 @@ export const api = {
   setQuestions: (id, preguntas) =>
     request(`/admin/sessions/${id}/questions`, { method: 'PUT', body: { preguntas }, auth: true }),
   uploadFiles: (formData) => request('/admin/uploads', { method: 'POST', body: formData, auth: true, isForm: true }),
+  uploadMaterial: (formData, onProgress) => uploadWithProgress('/admin/uploads/material', formData, onProgress),
+  getTrabajo: (id) => request(`/admin/uploads/trabajos/${id}`, { auth: true }),
   exportSession: (id) => downloadWithAuth(`/admin/sessions/${id}/export`),
   downloadDatabaseBackup: () => downloadWithAuth('/admin/backup'),
 

@@ -73,8 +73,14 @@ desde el panel ("Cambiar mi contraseña" o "Restablecer contraseña" en Usuarios
 - Node.js 22 o superior (se usó Node 26 al construir esta app). Verifica con `node -v`.
 - El celular de cada asistente debe estar conectado **a la misma red WiFi** que la computadora
   donde corres la app.
-- **LibreOffice** instalado (ya está instalado en esta máquina) — se usa para convertir
-  automáticamente los archivos `.pptx` que suba el administrador a PDF. Si migras la app a otra
+- **Herramientas de conversión de material** (en Railway/Docker se instalan solas):
+  - **LibreOffice** — PowerPoint y Word a PDF.
+  - **poppler** (`pdftoppm`) — cada página del PDF a imagen, para verse bien en celular.
+    `winget install oschwartz10612.Poppler`
+  - **ffmpeg** — comprime los videos a MP4 720p. `winget install Gyan.FFmpeg`
+
+  El backend las busca en el PATH y en las carpetas de winget; si están en otra ruta, defínelas
+  en `backend/.env` como `PDFTOPPM_PATH`, `FFMPEG_PATH` y `FFPROBE_PATH`. Para LibreOffice, si migras la app a otra
   computadora, instálalo desde https://www.libreoffice.org/download/download/ (instalador
   estándar, ~300 MB, requiere permisos de administrador) o vía `winget install
   TheDocumentFoundation.LibreOffice`. El backend busca `soffice.exe` en la ruta por defecto de
@@ -126,6 +132,26 @@ panel de administrador.
 
 > Los QR generados por la app ya usan automáticamente la IP LAN detectada del backend — no hace
 > falta configurar nada más para que los celulares escaneen y entren.
+
+## Material de la capacitación
+
+En el paso 2 ("Material") hay una sola zona para cargarlo; el tipo se detecta solo:
+
+| Lo que subes | Lo que ve el trabajador |
+|---|---|
+| PowerPoint (.pptx, .ppt, .ppsx, .odp), Word (.docx, .doc, .odt, .rtf) o PDF | Una imagen por página, avanzando con *Siguiente* (mínimo de segundos por página), y un enlace al PDF completo |
+| Varias imágenes (JPG, PNG, WEBP) | Diapositivas en ese orden |
+| Video (MP4, MOV, AVI, WMV, MKV, WEBM…) | Video MP4 comprimido a 720p, que se reproduce en cualquier celular |
+| Enlace de YouTube | Video; se detecta cuándo termina |
+| Enlace de Canva, Prezi, Google Slides/Docs/Drive, Genially, Vimeo | La versión "incrustable" del enlace, convertida automáticamente |
+
+- Los documentos y videos se procesan **en segundo plano** (con barra de avance): se puede seguir
+  llenando el formulario mientras tanto. Los trabajos se procesan de a uno; si el servidor se
+  reinicia a mitad de una conversión, hay que volver a subir el archivo.
+- Límites: documentos 100 MB, imágenes 15 MB cada una, videos 500 MB. Se verifica el contenido real
+  del archivo, no solo su extensión.
+- *Más opciones* conserva el editor anterior: escribir el contenido como texto o elegir el tipo a
+  mano. Las capacitaciones creadas antes siguen mostrándose igual.
 
 ## Flujo de uso
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import { urlIncrustable } from '../lib/enlaces.js';
 
-const YOUTUBE_RE = /(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]{6,})/i;
+const YOUTUBE_RE = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/i;
 
 function minDwellSecondsForTexto(texto = '') {
   return Math.max(15, Math.ceil((texto.length / 1000) * 60));
@@ -167,14 +168,20 @@ function VideoTimerViewer({ payload, onReady }) {
 
   return (
     <div className="space-y-3">
-      <div className="aspect-video w-full bg-black rounded-lg overflow-hidden">
-        <iframe
-          src={payload.url}
-          title="Contenido de la capacitación"
-          className="w-full h-full"
-          allow="autoplay; fullscreen"
-        />
-      </div>
+      {payload.archivoUrl ? (
+        // Video subido (ya convertido a MP4 compatible): reproductor nativo del celular.
+        <video src={payload.archivoUrl} controls playsInline preload="metadata" className="w-full rounded-lg bg-black" />
+      ) : (
+        <div className="aspect-video w-full bg-black rounded-lg overflow-hidden">
+          <iframe
+            src={urlIncrustable(payload.url)}
+            title="Contenido de la capacitación"
+            className="w-full h-full"
+            allow="autoplay; fullscreen"
+            allowFullScreen
+          />
+        </div>
+      )}
       <EsperaBadge remaining={remaining} />
     </div>
   );
@@ -244,6 +251,8 @@ function ImagenesViewer({ payload, onReady }) {
   const segundos = Number(payload.segundosPorDiapositiva) || 3;
   const [index, setIndex] = useState(0);
   const [slideElapsed, setSlideElapsed] = useState(0);
+  // Páginas ya vistas: al volver atrás y luego adelante no se vuelve a esperar.
+  const [maxVista, setMaxVista] = useState(0);
 
   useEffect(() => {
     setSlideElapsed(0);
@@ -251,7 +260,12 @@ function ImagenesViewer({ payload, onReady }) {
     return () => clearInterval(id);
   }, [index]);
 
-  const canAdvance = slideElapsed >= segundos;
+  const canAdvance = index < maxVista || slideElapsed >= segundos;
+
+  // Precarga la siguiente página para que no aparezca en blanco al avanzar.
+  useEffect(() => {
+    if (imagenes[index + 1]) new Image().src = imagenes[index + 1];
+  }, [index, imagenes]);
   const isLast = index === imagenes.length - 1;
 
   function next() {
@@ -260,6 +274,7 @@ function ImagenesViewer({ payload, onReady }) {
       onReady({ allSlidesViewed: true, slideCount: imagenes.length });
     } else {
       setIndex((i) => i + 1);
+      setMaxVista((m) => Math.max(m, index + 1));
     }
   }
 
@@ -267,12 +282,15 @@ function ImagenesViewer({ payload, onReady }) {
 
   return (
     <div className="space-y-3">
-      <img src={imagenes[index]} alt={`Diapositiva ${index + 1}`} className="w-full rounded-lg border" />
-      <div className="flex items-center justify-between">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden>
+        <div className="h-full bg-brand-600 transition-[width] duration-300" style={{ width: `${((index + 1) / imagenes.length) * 100}%` }} />
+      </div>
+      <img src={imagenes[index]} alt={`Página ${index + 1} de ${imagenes.length}`} className="w-full rounded-lg border bg-white" />
+      <div className="flex items-center justify-between gap-2">
         <button
           disabled={index === 0}
           onClick={() => setIndex((i) => Math.max(0, i - 1))}
-          className="text-sm px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40"
+          className="min-h-[44px] text-sm font-semibold px-4 rounded-lg border border-slate-300 disabled:opacity-40"
         >
           Anterior
         </button>
@@ -282,12 +300,22 @@ function ImagenesViewer({ payload, onReady }) {
         <button
           disabled={!canAdvance}
           onClick={next}
-          className="text-sm px-3 py-1.5 rounded-lg bg-brand-600 text-white disabled:opacity-40"
+          className="min-h-[44px] text-sm font-semibold px-4 rounded-lg bg-brand-600 text-white disabled:opacity-40"
         >
           {isLast ? 'Finalizar' : 'Siguiente'}
           {!canAdvance ? ` (${segundos - slideElapsed}s)` : ''}
         </button>
       </div>
+      {payload.documentoUrl && (
+        <a
+          href={payload.documentoUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="block text-center text-sm font-semibold text-brand-700 underline underline-offset-2"
+        >
+          Abrir el documento completo (PDF)
+        </a>
+      )}
     </div>
   );
 }

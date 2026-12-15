@@ -66,6 +66,12 @@ export function validarMaterial(tipo, payload) {
   if (payload.archivoUrl !== undefined && payload.archivoUrl !== '' && !urlArchivoPropioValida(payload.archivoUrl)) {
     return 'Archivo de material no válido';
   }
+  if (payload.documentoUrl !== undefined && payload.documentoUrl !== '' && !urlArchivoPropioValida(payload.documentoUrl)) {
+    return 'Documento de material no válido';
+  }
+  if (payload.nombreOriginal !== undefined && !textoValido(String(payload.nombreOriginal), 200)) {
+    return 'Nombre de archivo no válido';
+  }
   if (payload.imagenes !== undefined) {
     if (!Array.isArray(payload.imagenes) || payload.imagenes.length > 200) return 'Lista de imágenes no válida';
     if (!payload.imagenes.every(urlArchivoPropioValida)) return 'Imagen de material no válida';
