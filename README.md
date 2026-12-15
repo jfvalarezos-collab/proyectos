@@ -44,11 +44,29 @@ se mantiene igual. Si esto se vuelve una molestia frecuente, existe la opción d
 dominio propio (~$10–15/año) para tener una URL que nunca cambie — avísame si lo quieres y te
 ayudo a configurarlo.
 
-## Credenciales de administrador
+## Usuarios y roles
 
-Usuario: `admin` · Contraseña: la que se generó al exponer la app públicamente (te la compartí por
-chat — cámbiala cuando quieras desde `backend/.env`, campo `ADMIN_PASSWORD_HASH`, generando un
-nuevo hash con el comando de abajo).
+Los usuarios del panel se guardan en la tabla `users` de la base de datos (contraseñas solo como
+hash bcrypt). Se gestionan desde **Usuarios** en el menú lateral (solo administradores).
+
+| Rol | Puede |
+|---|---|
+| **Administrador** | Todo: todas las capacitaciones, gestionar usuarios y descargar el respaldo de datos. |
+| **Facilitador** | Crear, editar, abrir/cerrar y exportar **solo sus propias** capacitaciones. |
+| **Consulta** | Ver todas las capacitaciones y asistentes y exportar Excel, sin modificar nada. |
+
+- Los permisos los aplica el backend en cada petición (`backend/src/middleware/requireAdmin.js` y
+  `backend/src/routes/sessions.routes.js`); el frontend solo oculta lo que no corresponde.
+- Desactivar a alguien o cambiarle el rol tiene efecto inmediato, sin esperar a que expire su sesión.
+- Nadie puede quitarse su propio rol ni desactivarse, y siempre queda al menos un administrador activo.
+- Los usuarios no se borran, se desactivan: así se conserva quién creó cada capacitación.
+- Las capacitaciones creadas antes de existir los usuarios aparecen como "Antes de los usuarios" y
+  solo las ven el administrador y el rol de consulta.
+
+**Primer administrador:** al arrancar por primera vez con la tabla vacía, el backend crea el usuario
+administrador a partir de `ADMIN_USER` y `ADMIN_PASSWORD_HASH` del `.env` (el mismo acceso de
+siempre). Después de eso, esas dos variables ya no se usan para entrar: las contraseñas se cambian
+desde el panel ("Cambiar mi contraseña" o "Restablecer contraseña" en Usuarios).
 
 ## Requisitos
 
@@ -166,11 +184,12 @@ Medidas activas (backend en `backend/src/middleware/security.js` y `backend/src/
   firma (≤ 1,5 MB), formato del token del participante y cuerpo JSON ≤ 2 MB.
 - **Errores:** los errores internos responden "Error interno del servidor" sin revelar detalles;
   el detalle queda solo en el log.
-- **Contraseña:** guardada como hash bcrypt en `.env`; el token de sesión dura 12 horas.
+- **Usuarios y roles:** contraseñas con hash bcrypt (costo 12, mínimo 10 caracteres), permisos
+  verificados en el backend en cada petición, token de sesión de 12 horas. Ver "Usuarios y roles".
 - **`.env` nunca se sube a GitHub** (está en `backend/.gitignore`).
 
-Pendientes que requieren decisión (cambian la base de datos o versiones mayores): usuarios con
-roles, cifrado de cédula/firma en la base de datos, y actualizar `exceljs`, `uuid`,
+Pendientes que requieren decisión (cambian la base de datos o versiones mayores):
+cifrado de cédula/firma en la base de datos, y actualizar `exceljs`, `uuid`,
 `react-router-dom` y `vite` a sus versiones mayores para cerrar las alertas de `npm audit` restantes.
 
 ## Estructura del proyecto

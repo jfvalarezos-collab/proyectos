@@ -60,3 +60,18 @@ CREATE TABLE IF NOT EXISTS attendees (
 CREATE INDEX IF NOT EXISTS idx_questions_session ON questions(session_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_session_participant ON quiz_attempts(session_id, participant_token);
 CREATE INDEX IF NOT EXISTS idx_attendees_session ON attendees(session_id);
+
+-- Usuarios del panel con roles. Las contraseñas se guardan solo como hash bcrypt.
+--   administrador: todo, incluida la gestión de usuarios y el respaldo de la base de datos.
+--   facilitador:   crea y gestiona sus propias capacitaciones.
+--   consulta:      solo lectura (ver capacitaciones y asistentes, exportar Excel).
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  usuario TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  nombre TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  rol TEXT NOT NULL CHECK (rol IN ('administrador', 'facilitador', 'consulta')),
+  activo INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_login_at TEXT
+);

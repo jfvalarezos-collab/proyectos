@@ -1,4 +1,80 @@
-import { ShieldCheck } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
+import { ShieldCheck, X } from 'lucide-react';
+
+// Diálogo modal accesible: role="dialog", título enlazado, cierra con Escape o clic fuera,
+// lleva el foco al primer campo al abrir y lo devuelve al elemento anterior al cerrar.
+export function Modal({ open, title, description, onClose, children, footer }) {
+  const titleId = useId();
+  const panelRef = useRef(null);
+  // onClose suele ser una función nueva en cada render; guardarla en una ref evita que el
+  // efecto de abajo se repita (y robe el foco del campo) cada vez que el usuario escribe.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const previo = document.activeElement;
+    const primerCampo = panelRef.current?.querySelector('input, select, textarea, button:not([data-cerrar])');
+    primerCampo?.focus();
+    const onKey = (e) => {
+      if (e.key === 'Escape') onCloseRef.current();
+      if (e.key === 'Tab' && panelRef.current) {
+        // Mantiene el foco dentro del diálogo mientras está abierto.
+        const focusables = panelRef.current.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+        );
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previo?.focus?.();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
+      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} aria-hidden />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="card relative w-full max-w-md p-6 animate-fade-up"
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 id={titleId} className="text-lg font-extrabold text-slate-900">
+              {title}
+            </h2>
+            {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+          </div>
+          <button
+            type="button"
+            data-cerrar
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            aria-label="Cerrar"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        {children}
+        {footer && <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">{footer}</div>}
+      </div>
+    </div>
+  );
+}
 
 export function Logo({ light = false, compact = false }) {
   return (
@@ -90,7 +166,12 @@ export function Alert({ tone = 'error', children }) {
     warning: 'bg-amber-50 text-amber-800 border-amber-200',
   };
   return (
-    <div className={`rounded-xl border px-4 py-3 text-sm font-medium animate-fade-up ${tones[tone]}`}>{children}</div>
+    <div
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={`rounded-xl border px-4 py-3 text-sm font-medium animate-fade-up ${tones[tone]}`}
+    >
+      {children}
+    </div>
   );
 }
 

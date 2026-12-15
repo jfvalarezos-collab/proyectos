@@ -23,6 +23,15 @@ async function request(path, { method = 'GET', body, auth = false, isForm = fals
   const isJson = res.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await res.json() : await res.blob();
 
+  // Sesión vencida, usuario desactivado o token de una versión anterior: se limpia y se
+  // vuelve al login, en vez de dejar el panel mostrando errores.
+  if (res.status === 401 && auth) {
+    clearAdminToken();
+    if (!window.location.pathname.startsWith('/admin/login')) {
+      window.location.assign('/admin/login?expirada=1');
+    }
+  }
+
   if (!res.ok) {
     const message = isJson ? data?.error || 'Error inesperado' : 'Error inesperado';
     const err = new Error(message);
@@ -60,6 +69,15 @@ async function downloadWithAuth(path) {
 
 export const api = {
   login: (usuario, password) => request('/auth/login', { method: 'POST', body: { usuario, password } }),
+  me: () => request('/auth/me', { auth: true }),
+  changeMyPassword: (actual, nueva) =>
+    request('/auth/password', { method: 'POST', body: { actual, nueva }, auth: true }),
+
+  listUsers: () => request('/admin/users', { auth: true }),
+  createUser: (payload) => request('/admin/users', { method: 'POST', body: payload, auth: true }),
+  updateUser: (id, payload) => request(`/admin/users/${id}`, { method: 'PUT', body: payload, auth: true }),
+  resetUserPassword: (id, password) =>
+    request(`/admin/users/${id}/password`, { method: 'POST', body: { password }, auth: true }),
 
   listSessions: () => request('/admin/sessions', { auth: true }),
   createSession: (payload) => request('/admin/sessions', { method: 'POST', body: payload, auth: true }),

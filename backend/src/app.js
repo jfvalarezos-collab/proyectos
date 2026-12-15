@@ -8,7 +8,8 @@ import sessionsRoutes from './routes/sessions.routes.js';
 import uploadsRoutes from './routes/uploads.routes.js';
 import publicRoutes from './routes/public.routes.js';
 import backupRoutes from './routes/backup.routes.js';
-import { requireAdmin } from './middleware/requireAdmin.js';
+import { requireAuth, requireRole } from './middleware/requireAdmin.js';
+import usersRoutes from './routes/users.routes.js';
 import { securityHeaders, restrictedCors, loginLimiter, publicLimiter } from './middleware/security.js';
 import { uploadsDir } from './config/storage.js';
 
@@ -34,9 +35,13 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth/login', loginLimiter);
 app.use('/api/public', publicLimiter);
 app.use('/api/auth', authRoutes);
-app.use('/api/admin/uploads', requireAdmin, uploadsRoutes);
-app.use('/api/admin/sessions', requireAdmin, sessionsRoutes);
-app.use('/api/admin/backup', requireAdmin, backupRoutes);
+// Permisos por rol: ver middleware/requireAdmin.js. El detalle por capacitación (dueño,
+// solo lectura para consulta) se controla dentro de sessions.routes.js.
+app.use('/api/admin/uploads', requireAuth, requireRole('administrador', 'facilitador'), uploadsRoutes);
+app.use('/api/admin/sessions', requireAuth, sessionsRoutes);
+// El respaldo contiene toda la base de datos (incluidos los hash de contraseñas): solo admin.
+app.use('/api/admin/backup', requireAuth, requireRole('administrador'), backupRoutes);
+app.use('/api/admin/users', requireAuth, requireRole('administrador'), usersRoutes);
 app.use('/api/public', publicRoutes);
 
 // Sirve el frontend ya compilado (frontend/dist) en este mismo puerto, para poder

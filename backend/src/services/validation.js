@@ -13,6 +13,18 @@ export const LIMITES = {
   materialTexto: 100_000,
 };
 
+// --- Usuarios ---
+export const PASSWORD_MIN = 10;
+export const BCRYPT_COST = 12;
+
+export function usuarioValido(usuario) {
+  return typeof usuario === 'string' && /^[a-zA-Z0-9._-]{3,40}$/.test(usuario);
+}
+
+export function passwordValida(password) {
+  return typeof password === 'string' && password.length >= PASSWORD_MIN && password.length <= 128;
+}
+
 export function textoValido(valor, max) {
   return typeof valor === 'string' && valor.trim().length > 0 && valor.length <= max;
 }

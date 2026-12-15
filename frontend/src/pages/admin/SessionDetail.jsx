@@ -21,6 +21,7 @@ import {
   Radio,
 } from 'lucide-react';
 import { api } from '../../lib/api.js';
+import { useAuth } from '../../lib/auth.jsx';
 import { getActividad } from '../../lib/actividades.js';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import MaterialEditor, { materialTieneContenido } from '../../components/MaterialEditor.jsx';
@@ -45,6 +46,9 @@ export default function SessionDetail() {
   const [savedMsg, setSavedMsg] = useState('');
   const [exporting, setExporting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { can } = useAuth();
+  // Rol de consulta: ve todo, pero no puede modificar (el backend también lo bloquea).
+  const soloLectura = !can.editarCapacitaciones;
 
   const load = useCallback(async () => {
     try {
@@ -215,8 +219,12 @@ export default function SessionDetail() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        {/* Edición */}
+        {/* Edición (deshabilitada completa con fieldset en modo solo lectura) */}
         <div className="space-y-6 lg:col-span-2">
+          {soloLectura && (
+            <Alert tone="info">Estás en modo consulta: puedes revisar la capacitación y exportar el Excel, pero no modificarla.</Alert>
+          )}
+          <fieldset disabled={soloLectura} className="min-w-0 space-y-6">
           <section className="card p-5 sm:p-7">
             <SectionTitle icon={ClipboardList} title="Datos generales" subtitle="Encabezado del registro de asistencia" />
             <div className="mb-5 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
@@ -285,7 +293,10 @@ export default function SessionDetail() {
             />
             <QuestionEditor preguntas={preguntas} onChange={setPreguntas} />
           </section>
+          </fieldset>
 
+          {soloLectura && error && <Alert>{error}</Alert>}
+          {!soloLectura && (
           <div className="sticky bottom-4 z-10">
             <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex-1">
@@ -299,6 +310,7 @@ export default function SessionDetail() {
               </button>
             </div>
           </div>
+          )}
         </div>
 
         {/* Lateral */}
@@ -335,6 +347,7 @@ export default function SessionDetail() {
                 </a>
               )}
 
+              {!soloLectura && (
               <button
                 onClick={togglePublished}
                 className={`btn mt-3 w-full ${
@@ -346,6 +359,7 @@ export default function SessionDetail() {
                 {session.published ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                 {session.published ? 'Cerrar registro' : 'Reabrir registro'}
               </button>
+              )}
 
               <p className="hint mt-4 text-left">
                 Si el celular no muestra vista previa al escanear, es normal: toca “Abrir” o “Visitar sitio” y la

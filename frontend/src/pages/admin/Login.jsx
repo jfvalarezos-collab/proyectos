@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../lib/auth.jsx';
 import { User, Lock, Eye, EyeOff, QrCode, ClipboardCheck, FileSpreadsheet, ArrowRight } from 'lucide-react';
 import { api, saveAdminToken } from '../../lib/api.js';
 import { Logo, Alert, Spinner } from '../../components/ui.jsx';
@@ -17,14 +18,18 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { setUser } = useAuth();
+  const [params] = useSearchParams();
+  const sesionExpirada = params.get('expirada') === '1';
 
   async function onSubmit(e) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const { token } = await api.login(usuario, password);
+      const { token, user } = await api.login(usuario, password);
       saveAdminToken(token);
+      setUser(user);
       navigate('/admin');
     } catch (err) {
       setError(err.message);
@@ -122,6 +127,9 @@ export default function Login() {
             </div>
 
             {error && <Alert>{error}</Alert>}
+            {!error && sesionExpirada && (
+              <Alert tone="info">Tu sesión terminó. Ingresa de nuevo para continuar.</Alert>
+            )}
 
             <button type="submit" disabled={loading} className="btn-primary w-full py-3">
               {loading ? <Spinner className="h-4 w-4" /> : null}

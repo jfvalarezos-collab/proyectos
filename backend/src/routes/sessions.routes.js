@@ -13,13 +13,32 @@ function rowToSession(row) {
   return { ...row, material_payload: JSON.parse(row.material_payload || '{}'), published: !!row.published };
 }
 
+// --- Permisos por rol (este router va detrás de requireAuth en app.js) ---
+//  administrador: todas las capacitaciones, lectura y escritura.
+//  facilitador:   solo las que creó, lectura y escritura.
+//  consulta:      todas, solo lectura (GET).
+router.use((req, res, next) => {
+  if (req.method !== 'GET' && req.user.rol === 'consulta') {
+    return res.status(403).json({ error: 'Tu rol es de solo consulta: no puedes modificar capacitaciones' });
+  }
+  next();
+});
+
+function puedeVer(user, session) {
+  return user.rol !== 'facilitador' || session.created_by === user.id;
+}
+
 router.get('/', (req, res) => {
+  const soloPropias = req.user.rol === 'facilitador';
   const rows = db
     .prepare(
-      `SELECT s.*, (SELECT COUNT(*) FROM attendees a WHERE a.session_id = s.id) AS total_asistentes
-       FROM sessions s ORDER BY s.created_at DESC`
+      `SELECT s.*, (SELECT COUNT(*) FROM attendees a WHERE a.session_id = s.id) AS total_asistentes,
+              u.nombre AS creado_por_nombre
+       FROM sessions s LEFT JOIN users u ON u.id = s.created_by
+       ${soloPropias ? 'WHERE s.created_by = ?' : ''}
+       ORDER BY s.created_at DESC`
     )
-    .all();
+    .all(...(soloPropias ? [req.user.id] : []));
   res.json(rows.map(rowToSession));
 });
 
@@ -44,9 +63,9 @@ router.post('/', (req, res) => {
   db.prepare(
     `INSERT INTO sessions
       (id, formato_codigo, ciudad, lugar, fecha, actividad_tipo, actividad_otra_detalle,
-       temas_tratados, material_tipo, material_payload, facilitador_nombre, qr_token, num_preguntas)
+       temas_tratados, material_tipo, material_payload, facilitador_nombre, qr_token, num_preguntas, created_by)
      VALUES (@id, @formato_codigo, @ciudad, @lugar, @fecha, @actividad_tipo, @actividad_otra_detalle,
-       @temas_tratados, @material_tipo, @material_payload, @facilitador_nombre, @qr_token, @num_preguntas)`
+       @temas_tratados, @material_tipo, @material_payload, @facilitador_nombre, @qr_token, @num_preguntas, @created_by)`
   ).run({
     id,
     formato_codigo: b.formatoCodigo || 'FT-SST-02',
@@ -61,6 +80,7 @@ router.post('/', (req, res) => {
     facilitador_nombre: b.facilitadorNombre || '',
     qr_token: qrToken,
     num_preguntas: numPreguntas,
+    created_by: req.user.id,
   });
 
   // Preguntas vacías por defecto (5 o 10 según la modalidad elegida), listas para editar
@@ -74,6 +94,17 @@ router.post('/', (req, res) => {
 
   const row = db.prepare('SELECT * FROM sessions WHERE id = ?').get(id);
   res.status(201).json(rowToSession(row));
+});
+
+// Todas las rutas /:id (detalle, editar, borrar, QR, asistentes, preguntas, exportar)
+// pasan por aquí: un facilitador que pide una capacitación ajena recibe 404, igual que si
+// no existiera, para no revelar qué capacitaciones hay.
+router.use('/:id', (req, res, next) => {
+  const session = db.prepare('SELECT id, created_by FROM sessions WHERE id = ?').get(req.params.id);
+  if (!session || !puedeVer(req.user, session)) {
+    return res.status(404).json({ error: 'Sesión no encontrada' });
+  }
+  next();
 });
 
 router.get('/:id', (req, res) => {

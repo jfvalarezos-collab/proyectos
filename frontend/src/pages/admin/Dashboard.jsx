@@ -11,11 +11,13 @@ import {
   ChevronRight,
   Lock,
   Sparkles,
+  UserRound,
 } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { getActividad, parseFecha } from '../../lib/actividades.js';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import { StatCard, Alert } from '../../components/ui.jsx';
+import { useAuth } from '../../lib/auth.jsx';
 
 const FILTROS = [
   { value: 'todas', label: 'Todas' },
@@ -31,6 +33,7 @@ function saludo() {
 }
 
 export default function Dashboard() {
+  const { user, can } = useAuth();
   const [sessions, setSessions] = useState(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -64,7 +67,7 @@ export default function Dashboard() {
       if (filtro === 'abiertas' && !s.published) return false;
       if (filtro === 'cerradas' && s.published) return false;
       if (!q) return true;
-      return [s.temas_tratados, s.ciudad, s.lugar, s.facilitador_nombre, s.fecha]
+      return [s.temas_tratados, s.ciudad, s.lugar, s.facilitador_nombre, s.fecha, s.creado_por_nombre]
         .filter(Boolean)
         .some((v) => v.toLowerCase().includes(q));
     });
@@ -77,10 +80,12 @@ export default function Dashboard() {
       title="Panel principal"
       subtitle={hoy.charAt(0).toUpperCase() + hoy.slice(1)}
       actions={
-        <Link to="/admin/sessions/new" className="btn-primary">
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">Nueva capacitación</span>
-        </Link>
+        can.editarCapacitaciones && (
+          <Link to="/admin/sessions/new" className="btn-primary">
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Nueva capacitación</span>
+          </Link>
+        )
       }
     >
       {/* Bienvenida */}
@@ -89,7 +94,10 @@ export default function Dashboard() {
         <div className="pointer-events-none absolute right-24 -bottom-24 h-56 w-56 rounded-full bg-safety-500/30 blur-3xl" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-brand-100 font-medium">{saludo()} 👷</p>
+            <p className="text-brand-100 font-medium">
+              {saludo()}
+              {user?.nombre ? `, ${user.nombre.split(' ')[0]}` : ''} 👷
+            </p>
             <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight">
               Tu equipo seguro empieza aquí
             </h2>
@@ -98,15 +106,19 @@ export default function Dashboard() {
                 ? `Tienes ${stats.abiertas} capacitación${stats.abiertas === 1 ? '' : 'es'} abierta${
                     stats.abiertas === 1 ? '' : 's'
                   } recibiendo registros.`
-                : 'Crea una capacitación, comparte el QR y recibe los registros en tiempo real.'}
+                : can.editarCapacitaciones
+                ? 'Crea una capacitación, comparte el QR y recibe los registros en tiempo real.'
+                : 'Consulta las capacitaciones, sus asistentes y exporta los registros en Excel.'}
             </p>
           </div>
-          <Link
-            to="/admin/sessions/new"
-            className="btn bg-white text-brand-700 hover:bg-brand-50 shadow-md self-start sm:self-auto"
-          >
-            <Sparkles className="h-4 w-4" /> Crear capacitación
-          </Link>
+          {can.editarCapacitaciones && (
+            <Link
+              to="/admin/sessions/new"
+              className="btn bg-white text-brand-700 hover:bg-brand-50 shadow-md self-start sm:self-auto"
+            >
+              <Sparkles className="h-4 w-4" /> Crear capacitación
+            </Link>
+          )}
         </div>
       </div>
 
@@ -121,7 +133,9 @@ export default function Dashboard() {
       {/* Listado */}
       <section className="mt-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="text-lg font-extrabold text-slate-900">Mis capacitaciones</h3>
+          <h3 className="text-lg font-extrabold text-slate-900">
+            {user?.rol === 'facilitador' ? 'Mis capacitaciones' : 'Capacitaciones'}
+          </h3>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -162,13 +176,19 @@ export default function Dashboard() {
           {sessions?.length === 0 && (
             <div className="card flex flex-col items-center px-6 py-16 text-center">
               <div className="h-20 w-20 rounded-3xl bg-brand-50 grid place-items-center text-4xl">🦺</div>
-              <h4 className="mt-5 text-lg font-bold text-slate-900">Aún no tienes capacitaciones</h4>
+              <h4 className="mt-5 text-lg font-bold text-slate-900">
+                {can.editarCapacitaciones ? 'Aún no tienes capacitaciones' : 'Todavía no hay capacitaciones'}
+              </h4>
               <p className="mt-1 max-w-sm text-sm text-slate-500">
-                Crea la primera en menos de 5 minutos: datos generales, material y evaluación.
+                {can.editarCapacitaciones
+                  ? 'Crea la primera en menos de 5 minutos: datos generales, material y evaluación.'
+                  : 'Aparecerán aquí cuando un facilitador cree la primera.'}
               </p>
-              <Link to="/admin/sessions/new" className="btn-primary mt-6">
-                <Plus className="h-4 w-4" /> Crear mi primera capacitación
-              </Link>
+              {can.editarCapacitaciones && (
+                <Link to="/admin/sessions/new" className="btn-primary mt-6">
+                  <Plus className="h-4 w-4" /> Crear mi primera capacitación
+                </Link>
+              )}
             </div>
           )}
 
@@ -224,6 +244,12 @@ export default function Dashboard() {
                         {s.ciudad} · {s.lugar}
                       </span>
                     </span>
+                    {can.verCreador && (
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <UserRound className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                        <span className="truncate">{s.creado_por_nombre ?? 'Antes de los usuarios'}</span>
+                      </span>
+                    )}
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
